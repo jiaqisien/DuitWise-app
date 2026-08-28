@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'router.dart';
 import 'theme.dart';
 
 class DuitWiseApp extends StatelessWidget {
@@ -7,14 +8,11 @@ class DuitWiseApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'DuitWise',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: Scaffold(
-        appBar: AppBar(title: const Text('DuitWise')),
-        body: const Center(child: Text('Welcome to DuitWise')),
-      ),
+      routerConfig: appRouter,
     );
   }
 }
