@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'theme.dart';
+
 class DuitWiseApp extends StatelessWidget {
   const DuitWiseApp({super.key});
 
@@ -8,6 +10,7 @@ class DuitWiseApp extends StatelessWidget {
     return MaterialApp(
       title: 'DuitWise',
       debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
       home: Scaffold(
         appBar: AppBar(title: const Text('DuitWise')),
         body: const Center(child: Text('Welcome to DuitWise')),
