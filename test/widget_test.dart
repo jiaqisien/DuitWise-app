@@ -4,16 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('displays the login screen', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: DuitWiseApp(),
-      ),
-    );
+    await tester.pumpWidget(const ProviderScope(child: DuitWiseApp()));
 
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome to DuitWise'), findsOneWidget);
-    expect(find.text('Temporary Login'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
     expect(find.text('Create an account'), findsOneWidget);
   });
 }
