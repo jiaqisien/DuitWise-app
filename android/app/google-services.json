@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "983138547072",
+    "project_id": "duitwise-79462",
+    "storage_bucket": "duitwise-79462.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:983138547072:android:934313d3c3cf8d5b61fd65",
+        "android_client_info": {
+          "package_name": "com.jiaqi.duitwise"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAedkfQrg7eXxajH9JT_b8gA9_fHRoTU0s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

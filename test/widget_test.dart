@@ -8,7 +8,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome to DuitWise'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
     expect(find.text('Create an account'), findsOneWidget);
   });
