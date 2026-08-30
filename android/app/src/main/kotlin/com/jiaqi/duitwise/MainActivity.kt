@@ -1,4 +1,4 @@
-package com.example.duitwise
+package com.jiaqi.duitwise
 
 import io.flutter.embedding.android.FlutterActivity
 
