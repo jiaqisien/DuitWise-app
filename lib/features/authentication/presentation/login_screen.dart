@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../application/authentication_controller.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -46,17 +48,43 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _submitLogin() {
+  Future<void> _submitLogin() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    context.go(AppRoutes.home);
+
+    final succeeded = await ref
+        .read(authenticationControllerProvider.notifier)
+        .signIn(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      context.go(AppRoutes.home);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Unable to sign in. Check your credentials and try again.',
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final authenticationState = ref.watch(authenticationControllerProvider);
+    final isLoading = authenticationState.isLoading;
+
     return Scaffold(
       appBar: AppBar(title: const Text('DuitWise')),
       body: SafeArea(
@@ -85,6 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 32),
                     TextFormField(
                       controller: _emailController,
+                      enabled: !isLoading,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autocorrect: false,
@@ -97,10 +126,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _passwordController,
+                      enabled: !isLoading,
                       obscureText: _hidePassword,
                       textInputAction: TextInputAction.done,
                       validator: _validatePassword,
-                      onFieldSubmitted: (_) => _submitLogin(),
+                      onFieldSubmitted: (_) {
+                        if (!isLoading) {
+                          _submitLogin();
+                        }
+                      },
                       decoration: InputDecoration(
                         labelText: 'Password',
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -108,11 +142,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           tooltip: _hidePassword
                               ? 'Show password'
                               : 'Hide password',
-                          onPressed: () {
-                            setState(() {
-                              _hidePassword = !_hidePassword;
-                            });
-                          },
+                          onPressed: isLoading
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _hidePassword = !_hidePassword;
+                                  });
+                                },
                           icon: Icon(
                             _hidePassword
                                 ? Icons.visibility_outlined
@@ -123,12 +159,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
                     ElevatedButton(
-                      onPressed: _submitLogin,
-                      child: const Text('Sign In'),
+                      onPressed: isLoading ? null : _submitLogin,
+                      child: isLoading
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Sign In'),
                     ),
                     const SizedBox(height: 12),
                     TextButton(
-                      onPressed: () => context.go(AppRoutes.register),
+                      onPressed: isLoading
+                          ? null
+                          : () => context.go(AppRoutes.register),
                       child: const Text('Create an account'),
                     ),
                   ],
