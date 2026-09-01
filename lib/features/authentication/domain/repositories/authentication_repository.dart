@@ -15,4 +15,6 @@ abstract interface class AuthenticationRepository {
   });
 
   Future<void> signOut();
+
+  Future<void> deleteCurrentUser();
 }

@@ -55,4 +55,12 @@ class FirebaseAuthenticationDataSource {
   Future<void> signOut() {
     return _firebaseAuth.signOut();
   }
+
+  Future<void> deleteCurrentUser() async {
+    final user = _firebaseAuth.currentUser;
+
+    if (user != null) {
+      await user.delete();
+    }
+  }
 }

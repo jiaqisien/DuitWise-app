@@ -59,4 +59,9 @@ class FirebaseAuthenticationRepository implements AuthenticationRepository {
       displayName: user.displayName ?? '',
     );
   }
+
+  @override
+  Future<void> deleteCurrentUser() {
+    return _dataSource.deleteCurrentUser();
+  }
 }
