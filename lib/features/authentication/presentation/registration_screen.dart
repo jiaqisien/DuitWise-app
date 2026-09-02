@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../application/authentication_controller.dart';
 
-class RegistrationScreen extends StatefulWidget {
+class RegistrationScreen extends ConsumerStatefulWidget {
   const RegistrationScreen({super.key});
 
   @override
-  State<RegistrationScreen> createState() => _RegistrationScreenState();
+  ConsumerState<RegistrationScreen> createState() => _RegistrationScreenState();
 }
 
-class _RegistrationScreenState extends State<RegistrationScreen> {
+class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -82,17 +84,44 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return null;
   }
 
-  void _submitRegistration() {
+  Future<void> _submitRegistration() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    context.go(AppRoutes.home);
+
+    final succeeded = await ref
+        .read(authenticationControllerProvider.notifier)
+        .register(
+          name: _nameController.text,
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      context.go(AppRoutes.home);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Unable to create the account. Check your information and try again.',
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final authenticationState = ref.watch(authenticationControllerProvider);
+    final isLoading = authenticationState.isLoading;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Create Account')),
       body: SafeArea(
@@ -120,6 +149,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     const SizedBox(height: 32),
                     TextFormField(
                       controller: _nameController,
+                      enabled: !isLoading,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       validator: _validateName,
@@ -131,6 +161,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _emailController,
+                      enabled: !isLoading,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autocorrect: false,
@@ -143,6 +174,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _passwordController,
+                      enabled: !isLoading,
                       obscureText: _hidePassword,
                       textInputAction: TextInputAction.next,
                       validator: _validatePassword,
@@ -153,11 +185,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           tooltip: _hidePassword
                               ? 'Show password'
                               : 'Hide password',
-                          onPressed: () {
-                            setState(() {
-                              _hidePassword = !_hidePassword;
-                            });
-                          },
+                          onPressed: isLoading
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _hidePassword = !_hidePassword;
+                                  });
+                                },
                           icon: Icon(
                             _hidePassword
                                 ? Icons.visibility_outlined
@@ -169,10 +203,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _confirmPasswordController,
+                      enabled: !isLoading,
                       obscureText: _hideConfirmedPassword,
                       textInputAction: TextInputAction.done,
                       validator: _validateConfirmedPassword,
-                      onFieldSubmitted: (_) => _submitRegistration(),
+                      onFieldSubmitted: (_) {
+                        if (!isLoading) {
+                          _submitRegistration();
+                        }
+                      },
                       decoration: InputDecoration(
                         labelText: 'Confirm Password',
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -180,11 +219,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           tooltip: _hideConfirmedPassword
                               ? 'Show password'
                               : 'Hide password',
-                          onPressed: () {
-                            setState(() {
-                              _hideConfirmedPassword = !_hideConfirmedPassword;
-                            });
-                          },
+                          onPressed: isLoading
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _hideConfirmedPassword =
+                                        !_hideConfirmedPassword;
+                                  });
+                                },
                           icon: Icon(
                             _hideConfirmedPassword
                                 ? Icons.visibility_outlined
@@ -195,12 +237,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ),
                     const SizedBox(height: 24),
                     ElevatedButton(
-                      onPressed: _submitRegistration,
-                      child: const Text('Create Account'),
+                      onPressed: isLoading ? null : _submitRegistration,
+                      child: isLoading
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Create Account'),
                     ),
                     const SizedBox(height: 12),
                     TextButton(
-                      onPressed: () => context.go(AppRoutes.login),
+                      onPressed: isLoading
+                          ? null
+                          : () => context.go(AppRoutes.login),
                       child: const Text('Already have an account? Sign in'),
                     ),
                   ],
