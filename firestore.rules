@@ -1,0 +1,59 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isDocumentOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function hasValidUserProfileFields(uid) {
+      return request.resource.data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'baseCurrency',
+          'timezone',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.baseCurrency == 'MYR'
+        && request.resource.data.timezone == 'Asia/Kuala_Lumpur'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow create: if isDocumentOwner(uid)
+        && hasValidUserProfileFields(uid);
+
+      allow read: if isDocumentOwner(uid);
+
+      allow update: if isDocumentOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'baseCurrency',
+          'timezone',
+          'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.baseCurrency == 'MYR'
+        && request.resource.data.timezone == 'Asia/Kuala_Lumpur'
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
