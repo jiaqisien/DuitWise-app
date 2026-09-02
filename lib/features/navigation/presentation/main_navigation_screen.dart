@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/router.dart';
+import '../../authentication/application/authentication_controller.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -282,11 +282,28 @@ class _NotificationsPage extends StatelessWidget {
   }
 }
 
-class _ProfilePage extends StatelessWidget {
+class _ProfilePage extends ConsumerWidget {
   const _ProfilePage();
 
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final succeeded = await ref
+        .read(authenticationControllerProvider.notifier)
+        .signOut();
+
+    if (!context.mounted || succeeded) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Unable to log out. Please try again.')),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authenticationAction = ref.watch(authenticationControllerProvider);
+    final isLoading = authenticationAction.isLoading;
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -301,9 +318,15 @@ class _ProfilePage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
-          onPressed: () => context.go(AppRoutes.login),
-          icon: const Icon(Icons.logout),
-          label: const Text('Log Out'),
+          onPressed: isLoading ? null : () => _signOut(context, ref),
+          icon: isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.logout),
+          label: Text(isLoading ? 'Logging out...' : 'Log Out'),
         ),
       ],
     );
