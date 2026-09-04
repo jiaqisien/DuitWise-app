@@ -1,6 +1,19 @@
 enum PersonalTransactionType { income, expense }
 
-enum PaymentMethod { cash, debitCard, creditCard, eWallet, bankTransfer, other }
+enum PaymentMethod {
+  cash,
+  debitCard,
+  creditCard,
+  bankTransfer,
+  duitNowQr,
+  touchNGoEWallet,
+  grabPay,
+  shopeePay,
+  boost,
+  mae,
+  eWallet,
+  other,
+}
 
 enum PersonalTransactionSource {
   manual,

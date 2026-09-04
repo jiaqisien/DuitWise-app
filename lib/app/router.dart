@@ -6,12 +6,17 @@ import '../features/authentication/presentation/login_screen.dart';
 import '../features/authentication/presentation/registration_screen.dart';
 import '../features/authentication/presentation/screens/authentication_loading_screen.dart';
 import '../features/navigation/presentation/main_navigation_screen.dart';
+import '../features/personal_transactions/domain/entities/personal_transaction_enums.dart';
+import '../features/personal_transactions/presentation/screens/add_personal_transaction_screen.dart';
+import '../features/personal_transactions/presentation/screens/personal_transactions_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
   static const login = '/login';
   static const register = '/register';
   static const home = '/home';
+  static const personalTransactions = '/personal/transactions';
+  static const addPersonalTransaction = '/personal/transactions/add';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -61,6 +66,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.home,
         builder: (context, state) => const MainNavigationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.personalTransactions,
+        builder: (context, state) => const PersonalTransactionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.addPersonalTransaction,
+        builder: (context, state) {
+          final initialType =
+              state.extra as PersonalTransactionType? ??
+              PersonalTransactionType.expense;
+
+          return AddPersonalTransactionScreen(initialType: initialType);
+        },
       ),
     ],
   );

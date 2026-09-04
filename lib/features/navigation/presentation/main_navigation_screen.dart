@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../authentication/application/authentication_controller.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -91,8 +93,7 @@ class _PersonalPage extends StatelessWidget {
           title: 'Transactions',
           description: 'Record and review your income and expenses.',
           icon: Icons.receipt_long_outlined,
-          onTap: () =>
-              _showComingSoon(context, 'Personal transaction management'),
+          onTap: () => context.push(AppRoutes.personalTransactions),
         ),
         _FeatureCard(
           title: 'Recurring expenses',

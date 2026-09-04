@@ -1,5 +1,6 @@
 import '../../domain/entities/personal_transaction.dart';
 import '../../domain/repositories/personal_transaction_repository.dart';
+import '../../domain/entities/transaction_category.dart';
 
 class UpdatePersonalTransaction {
   UpdatePersonalTransaction(this._repository);
@@ -19,8 +20,13 @@ class UpdatePersonalTransaction {
       throw ArgumentError('The transaction amount must be greater than zero.');
     }
 
-    if (transaction.categoryId.trim().isEmpty) {
-      throw ArgumentError('A transaction category is required.');
+    if (!PredefinedTransactionCategories.isValid(
+      categoryId: transaction.categoryId,
+      type: transaction.type,
+    )) {
+      throw ArgumentError(
+        'The selected category is not valid for this transaction type.',
+      );
     }
 
     return _repository.updateTransaction(transaction: transaction);

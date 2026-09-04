@@ -30,6 +30,119 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+    function isValidTransactionCategory(type, categoryId) {
+      return (
+          type == 'income'
+          && categoryId in [
+            'income_salary',
+            'income_allowance',
+            'income_pocket_money',
+            'income_business',
+            'income_freelance',
+            'income_investment',
+            'income_gift',
+            'income_refund',
+            'income_other'
+          ]
+        ) || (
+          type == 'expense'
+          && categoryId in [
+            'expense_food',
+            'expense_groceries',
+            'expense_transport',
+            'expense_shopping',
+            'expense_bills',
+            'expense_mobile_internet',
+            'expense_housing',
+            'expense_healthcare',
+            'expense_sports_fitness',
+            'expense_education',
+            'expense_entertainment',
+            'expense_travel',
+            'expense_personal_care',
+            'expense_insurance',
+            'expense_debt_repayment',
+            'expense_gifts_donations',
+            'expense_other'
+          ]
+        );
+    }
+
+    function isValidPaymentMethod(paymentMethod) {
+      return paymentMethod in [
+        'cash',
+        'debitCard',
+        'creditCard',
+        'bankTransfer',
+        'duitNowQr',
+        'touchNGoEWallet',
+        'grabPay',
+        'shopeePay',
+        'boost',
+        'mae',
+        'eWallet',
+        'other'
+      ];
+    }
+
+    function hasValidPersonalTransactionFields(uid) {
+      return request.resource.data.keys().hasOnly([
+          'ownerId',
+          'type',
+          'amountMinor',
+          'currency',
+          'occurredAt',
+          'categoryId',
+          'paymentMethod',
+          'note',
+          'source',
+          'groupId',
+          'groupExpenseId',
+          'settlementId',
+          'recurringExpenseId',
+          'syncKey',
+          'status',
+          'aiAssisted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerId',
+          'type',
+          'amountMinor',
+          'currency',
+          'occurredAt',
+          'categoryId',
+          'paymentMethod',
+          'source',
+          'status',
+          'aiAssisted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.ownerId == uid
+        && request.resource.data.type in ['income', 'expense']
+        && request.resource.data.amountMinor is int
+        && request.resource.data.amountMinor > 0
+        && request.resource.data.currency == 'MYR'
+        && request.resource.data.occurredAt is timestamp
+        && request.resource.data.occurredAt <= request.time
+        && isValidTransactionCategory(
+          request.resource.data.type,
+          request.resource.data.categoryId
+        )
+        && isValidPaymentMethod(request.resource.data.paymentMethod)
+        && (
+          request.resource.data.note == null
+          || (
+            request.resource.data.note is string
+            && request.resource.data.note.size() <= 200
+          )
+        )
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.aiAssisted == false;
+    }
+
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
         && hasValidUserProfileFields(uid);
@@ -50,6 +163,41 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if false;
+
+      match /personalTransactions/{transactionId} {
+        allow read: if isDocumentOwner(uid);
+
+        allow create: if isDocumentOwner(uid)
+          && hasValidPersonalTransactionFields(uid)
+          && request.resource.data.source == 'manual'
+          && request.resource.data.groupId == null
+          && request.resource.data.groupExpenseId == null
+          && request.resource.data.settlementId == null
+          && request.resource.data.recurringExpenseId == null
+          && request.resource.data.syncKey == null
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid
+          && resource.data.source == 'manual'
+          && hasValidPersonalTransactionFields(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'type',
+            'amountMinor',
+            'occurredAt',
+            'categoryId',
+            'paymentMethod',
+            'note',
+            'updatedAt'
+          ])
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid
+          && resource.data.source == 'manual';
+      }
     }
 
     match /{document=**} {
