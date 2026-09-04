@@ -7,6 +7,7 @@ import '../../application/personal_transaction_providers.dart';
 import '../../domain/entities/personal_transaction.dart';
 import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
+import '../icons/transaction_category_icons.dart';
 
 class PersonalTransactionsScreen extends ConsumerWidget {
   const PersonalTransactionsScreen({super.key});
@@ -69,6 +70,10 @@ class PersonalTransactionsScreen extends ConsumerWidget {
                     extra: PersonalTransactionType.income,
                   );
                 },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.green,
+                  side: const BorderSide(color: Colors.green),
+                ),
                 icon: const Icon(Icons.add),
                 label: const Text('Add Income'),
               ),
@@ -82,6 +87,10 @@ class PersonalTransactionsScreen extends ConsumerWidget {
                     extra: PersonalTransactionType.expense,
                   );
                 },
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                ),
                 icon: const Icon(Icons.add),
                 label: const Text('Add Expense'),
               ),
@@ -113,7 +122,9 @@ class _TransactionCard extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: colour.withValues(alpha: 0.12),
           foregroundColor: colour,
-          child: Icon(isIncome ? Icons.arrow_downward : Icons.arrow_upward),
+          child: Icon(
+            TransactionCategoryIcons.forCategory(transaction.categoryId),
+          ),
         ),
         title: Text(
           PredefinedTransactionCategories.nameFor(transaction.categoryId),
