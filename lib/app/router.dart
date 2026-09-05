@@ -9,6 +9,8 @@ import '../features/navigation/presentation/main_navigation_screen.dart';
 import '../features/personal_transactions/domain/entities/personal_transaction_enums.dart';
 import '../features/personal_transactions/presentation/screens/add_personal_transaction_screen.dart';
 import '../features/personal_transactions/presentation/screens/personal_transactions_screen.dart';
+import '../features/personal_transactions/domain/entities/personal_transaction.dart';
+import '../features/personal_transactions/presentation/screens/personal_transaction_details_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -17,6 +19,8 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const personalTransactions = '/personal/transactions';
   static const addPersonalTransaction = '/personal/transactions/add';
+  static const personalTransactionDetails = '/personal/transactions/details';
+  static const editPersonalTransaction = '/personal/transactions/edit';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -79,6 +83,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               PersonalTransactionType.expense;
 
           return AddPersonalTransactionScreen(initialType: initialType);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.personalTransactionDetails,
+        builder: (context, state) {
+          final transaction = state.extra as PersonalTransaction;
+
+          return PersonalTransactionDetailsScreen(transaction: transaction);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.editPersonalTransaction,
+        builder: (context, state) {
+          final transaction = state.extra as PersonalTransaction;
+
+          return AddPersonalTransactionScreen(
+            initialType: transaction.type,
+            transaction: transaction,
+          );
         },
       ),
     ],

@@ -119,6 +119,12 @@ class _TransactionCard extends StatelessWidget {
 
     return Card(
       child: ListTile(
+        onTap: () {
+          context.push(
+            AppRoutes.personalTransactionDetails,
+            extra: transaction,
+          );
+        },
         leading: CircleAvatar(
           backgroundColor: colour.withValues(alpha: 0.12),
           foregroundColor: colour,

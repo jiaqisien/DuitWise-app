@@ -7,11 +7,17 @@ import '../../application/personal_transaction_controller.dart';
 import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
 import '../extensions/personal_transaction_display_extensions.dart';
+import '../../domain/entities/personal_transaction.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
-  const AddPersonalTransactionScreen({required this.initialType, super.key});
+  const AddPersonalTransactionScreen({
+    required this.initialType,
+    this.transaction,
+    super.key,
+  });
 
   final PersonalTransactionType initialType;
+  final PersonalTransaction? transaction;
 
   @override
   ConsumerState<AddPersonalTransactionScreen> createState() =>
@@ -34,9 +40,23 @@ class _AddPersonalTransactionScreenState
   void initState() {
     super.initState();
 
-    _type = widget.initialType;
-    _categoryId = PredefinedTransactionCategories.forType(_type).first.id;
+    final existingTransaction = widget.transaction;
+
+    _type = existingTransaction?.type ?? widget.initialType;
+    _categoryId =
+        existingTransaction?.categoryId ??
+        PredefinedTransactionCategories.forType(_type).first.id;
+
+    if (existingTransaction != null) {
+      _amountController.text = existingTransaction.amount.majorUnits
+          .toStringAsFixed(2);
+      _noteController.text = existingTransaction.note ?? '';
+      _paymentMethod = existingTransaction.paymentMethod;
+      _occurredAt = existingTransaction.occurredAt;
+    }
   }
+
+  bool get _isEditing => widget.transaction != null;
 
   @override
   void dispose() {
@@ -103,16 +123,30 @@ class _AddPersonalTransactionScreenState
       return;
     }
 
-    final succeeded = await ref
-        .read(personalTransactionControllerProvider.notifier)
-        .createManualTransaction(
-          type: _type,
-          amountMinor: amountMinor,
-          occurredAt: _occurredAt,
-          categoryId: _categoryId,
-          paymentMethod: _paymentMethod,
-          note: _noteController.text,
-        );
+    final existingTransaction = widget.transaction;
+
+    final succeeded = existingTransaction == null
+        ? await ref
+              .read(personalTransactionControllerProvider.notifier)
+              .createManualTransaction(
+                type: _type,
+                amountMinor: amountMinor,
+                occurredAt: _occurredAt,
+                categoryId: _categoryId,
+                paymentMethod: _paymentMethod,
+                note: _noteController.text,
+              )
+        : await ref
+              .read(personalTransactionControllerProvider.notifier)
+              .updateTransaction(
+                originalTransaction: existingTransaction,
+                type: _type,
+                amountMinor: amountMinor,
+                occurredAt: _occurredAt,
+                categoryId: _categoryId,
+                paymentMethod: _paymentMethod,
+                note: _noteController.text,
+              );
 
     if (!mounted) {
       return;
@@ -120,9 +154,16 @@ class _AddPersonalTransactionScreenState
 
     if (succeeded) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${_type.label} recorded successfully.')),
+        SnackBar(
+          content: Text(
+            _isEditing
+                ? 'Transaction updated successfully.'
+                : '${_type.label} recorded successfully.',
+          ),
+        ),
       );
-      Navigator.of(context).pop();
+
+      Navigator.of(context).pop(_isEditing);
       return;
     }
 
@@ -140,7 +181,9 @@ class _AddPersonalTransactionScreenState
     final categories = PredefinedTransactionCategories.forType(_type);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add transaction')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit transaction' : 'Add transaction'),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -278,7 +321,13 @@ class _AddPersonalTransactionScreenState
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save_outlined),
-                label: Text(isSaving ? 'Saving...' : 'Save transaction'),
+                label: Text(
+                  isSaving
+                      ? 'Saving...'
+                      : _isEditing
+                      ? 'Update transaction'
+                      : 'Save transaction',
+                ),
               ),
             ],
           ),
