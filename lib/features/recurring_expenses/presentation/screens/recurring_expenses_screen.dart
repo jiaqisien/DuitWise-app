@@ -84,6 +84,12 @@ class _RecurringExpenseCard extends StatelessWidget {
 
     return Card(
       child: ListTile(
+        onTap: () {
+          context.push(
+            AppRoutes.recurringExpenseDetails,
+            extra: recurringExpense,
+          );
+        },
         leading: CircleAvatar(
           child: Icon(
             TransactionCategoryIcons.forCategory(recurringExpense.categoryId),

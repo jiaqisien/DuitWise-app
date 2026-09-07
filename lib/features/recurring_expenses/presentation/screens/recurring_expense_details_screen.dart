@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+
+import '../../../personal_transactions/domain/entities/transaction_category.dart';
+import '../../../personal_transactions/presentation/extensions/personal_transaction_display_extensions.dart';
+import '../../../personal_transactions/presentation/icons/transaction_category_icons.dart';
+import '../../domain/entities/recurring_expense.dart';
+import '../extensions/recurring_frequency_display.dart';
+
+class RecurringExpenseDetailsScreen extends StatelessWidget {
+  const RecurringExpenseDetailsScreen({
+    required this.recurringExpense,
+    super.key,
+  });
+
+  final RecurringExpense recurringExpense;
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categoryName = PredefinedTransactionCategories.nameFor(
+      recurringExpense.categoryId,
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Recurring expense details')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    child: Icon(
+                      TransactionCategoryIcons.forCategory(
+                        recurringExpense.categoryId,
+                      ),
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    recurringExpense.title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    recurringExpense.amount.formatted,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Chip(
+                    label: Text(recurringExpense.active ? 'Active' : 'Paused'),
+                    avatar: Icon(
+                      recurringExpense.active
+                          ? Icons.check_circle_outline
+                          : Icons.pause_circle_outline,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Column(
+              children: [
+                _DetailTile(
+                  icon: Icons.category_outlined,
+                  label: 'Category',
+                  value: categoryName,
+                ),
+                const Divider(height: 1),
+                _DetailTile(
+                  icon: Icons.payment_outlined,
+                  label: 'Payment method',
+                  value: recurringExpense.paymentMethod.label,
+                ),
+                const Divider(height: 1),
+                _DetailTile(
+                  icon: Icons.repeat,
+                  label: 'Repeat schedule',
+                  value: recurringExpense.frequency.description(
+                    recurringExpense.interval,
+                  ),
+                ),
+                const Divider(height: 1),
+                _DetailTile(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Next due date',
+                  value: _formatDate(recurringExpense.nextDueAt),
+                ),
+                const Divider(height: 1),
+                _DetailTile(
+                  icon: Icons.notifications_outlined,
+                  label: 'Reminder',
+                  value: recurringExpense.reminderDaysBefore == 0
+                      ? 'On the due date'
+                      : '${recurringExpense.reminderDaysBefore} '
+                            'day(s) before',
+                ),
+                const Divider(height: 1),
+                _DetailTile(
+                  icon: Icons.event_busy_outlined,
+                  label: 'End date',
+                  value: recurringExpense.endAt == null
+                      ? 'No end date'
+                      : _formatDate(recurringExpense.endAt!),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailTile extends StatelessWidget {
+  const _DetailTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: Text(value),
+    );
+  }
+}
