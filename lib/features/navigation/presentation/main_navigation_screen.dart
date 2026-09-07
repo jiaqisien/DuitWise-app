@@ -99,7 +99,7 @@ class _PersonalPage extends StatelessWidget {
           title: 'Recurring expenses',
           description: 'Manage repeated payments and reminders.',
           icon: Icons.event_repeat_outlined,
-          onTap: () => _showComingSoon(context, 'Recurring expense management'),
+          onTap: () => context.push(AppRoutes.recurringExpenses),
         ),
         _FeatureCard(
           title: 'Budgets',

@@ -11,6 +11,8 @@ import '../features/personal_transactions/presentation/screens/add_personal_tran
 import '../features/personal_transactions/presentation/screens/personal_transactions_screen.dart';
 import '../features/personal_transactions/domain/entities/personal_transaction.dart';
 import '../features/personal_transactions/presentation/screens/personal_transaction_details_screen.dart';
+import '../features/recurring_expenses/presentation/screens/recurring_expense_form_screen.dart';
+import '../features/recurring_expenses/presentation/screens/recurring_expenses_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -21,6 +23,8 @@ abstract final class AppRoutes {
   static const addPersonalTransaction = '/personal/transactions/add';
   static const personalTransactionDetails = '/personal/transactions/details';
   static const editPersonalTransaction = '/personal/transactions/edit';
+  static const recurringExpenses = '/personal/recurring-expenses';
+  static const addRecurringExpense = '/personal/recurring-expenses/add';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -103,6 +107,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             transaction: transaction,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.recurringExpenses,
+        builder: (context, state) => const RecurringExpensesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.addRecurringExpense,
+        builder: (context, state) => const RecurringExpenseFormScreen(),
       ),
     ],
   );
