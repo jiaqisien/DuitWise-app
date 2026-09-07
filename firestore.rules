@@ -143,6 +143,76 @@ service cloud.firestore {
         && request.resource.data.aiAssisted == false;
     }
 
+    function hasValidRecurringExpenseFields(uid) {
+      return request.resource.data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'amountMinor',
+          'currency',
+          'categoryId',
+          'paymentMethod',
+          'frequency',
+          'interval',
+          'nextDueAt',
+          'endAt',
+          'reminderDaysBefore',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerId',
+          'title',
+          'amountMinor',
+          'currency',
+          'categoryId',
+          'paymentMethod',
+          'frequency',
+          'interval',
+          'nextDueAt',
+          'endAt',
+          'reminderDaysBefore',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.ownerId == uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.amountMinor is int
+        && request.resource.data.amountMinor > 0
+        && request.resource.data.currency == 'MYR'
+        && isValidTransactionCategory(
+          'expense',
+          request.resource.data.categoryId
+        )
+        && isValidPaymentMethod(
+          request.resource.data.paymentMethod
+        )
+        && request.resource.data.frequency in [
+          'daily',
+          'weekly',
+          'monthly',
+          'yearly'
+        ]
+        && request.resource.data.interval is int
+        && request.resource.data.interval >= 1
+        && request.resource.data.nextDueAt is timestamp
+        && (
+          request.resource.data.endAt == null
+          || (
+            request.resource.data.endAt is timestamp
+            && request.resource.data.endAt
+              >= request.resource.data.nextDueAt
+          )
+        )
+        && request.resource.data.reminderDaysBefore is int
+        && request.resource.data.reminderDaysBefore >= 0
+        && request.resource.data.active is bool;
+    }
+
+
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
         && hasValidUserProfileFields(uid);
@@ -197,6 +267,37 @@ service cloud.firestore {
         allow delete: if isDocumentOwner(uid)
           && resource.data.ownerId == uid
           && resource.data.source == 'manual';
+      }
+
+      match /recurringExpenses/{recurringExpenseId} {
+        allow read: if isDocumentOwner(uid);
+
+        allow create: if isDocumentOwner(uid)
+          && hasValidRecurringExpenseFields(uid)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid
+          && hasValidRecurringExpenseFields(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'amountMinor',
+            'categoryId',
+            'paymentMethod',
+            'frequency',
+            'interval',
+            'nextDueAt',
+            'endAt',
+            'reminderDaysBefore',
+            'active',
+            'updatedAt'
+          ])
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid;
       }
     }
 
