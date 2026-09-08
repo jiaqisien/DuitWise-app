@@ -28,6 +28,7 @@ abstract final class AppRoutes {
   static const recurringExpenses = '/personal/recurring-expenses';
   static const addRecurringExpense = '/personal/recurring-expenses/add';
   static const recurringExpenseDetails = '/personal/recurring-expenses/details';
+  static const editRecurringExpense = '/personal/recurring-expenses/edit';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -127,6 +128,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return RecurringExpenseDetailsScreen(
             recurringExpense: recurringExpense,
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.editRecurringExpense,
+        builder: (context, state) {
+          final recurringExpense = state.extra as RecurringExpense;
+
+          return RecurringExpenseFormScreen(recurringExpense: recurringExpense);
         },
       ),
     ],

@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../../personal_transactions/presentation/extensions/personal_transaction_display_extensions.dart';
 import '../../../personal_transactions/presentation/icons/transaction_category_icons.dart';
 import '../../domain/entities/recurring_expense.dart';
 import '../extensions/recurring_frequency_display.dart';
+import '../../../../app/router.dart';
+import '../../application/recurring_expense_controller.dart';
 
-class RecurringExpenseDetailsScreen extends StatelessWidget {
+class RecurringExpenseDetailsScreen extends ConsumerWidget {
   const RecurringExpenseDetailsScreen({
     required this.recurringExpense,
     super.key,
@@ -21,8 +25,63 @@ class RecurringExpenseDetailsScreen extends StatelessWidget {
     return '$day/$month/${date.year}';
   }
 
+  Future<void> _editRecurringExpense(BuildContext context) async {
+    final updated = await context.push<bool>(
+      AppRoutes.editRecurringExpense,
+      extra: recurringExpense,
+    );
+
+    if (updated == true && context.mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _changeActiveStatus(BuildContext context, WidgetRef ref) async {
+    final newActiveStatus = !recurringExpense.active;
+
+    final succeeded = await ref
+        .read(recurringExpenseControllerProvider.notifier)
+        .setRecurringExpenseActive(
+          recurringExpenseId: recurringExpense.id,
+          active: newActiveStatus,
+        );
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      final messenger = ScaffoldMessenger.of(context);
+
+      Navigator.of(context).pop();
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            newActiveStatus
+                ? 'Recurring expense resumed.'
+                : 'Recurring expense paused.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          newActiveStatus
+              ? 'Unable to resume the schedule. Check its end date.'
+              : 'Unable to pause the schedule. Please try again.',
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controllerState = ref.watch(recurringExpenseControllerProvider);
+    final isChangingStatus = controllerState.isLoading;
     final categoryName = PredefinedTransactionCategories.nameFor(
       recurringExpense.categoryId,
     );
@@ -119,6 +178,38 @@ class RecurringExpenseDetailsScreen extends StatelessWidget {
                       : _formatDate(recurringExpense.endAt!),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: isChangingStatus
+                ? null
+                : () => _editRecurringExpense(context),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit recurring expense'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: isChangingStatus
+                ? null
+                : () => _changeActiveStatus(context, ref),
+            icon: isChangingStatus
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    recurringExpense.active
+                        ? Icons.pause_outlined
+                        : Icons.play_arrow_outlined,
+                  ),
+            label: Text(
+              isChangingStatus
+                  ? 'Updating...'
+                  : recurringExpense.active
+                  ? 'Pause schedule'
+                  : 'Resume schedule',
             ),
           ),
         ],
