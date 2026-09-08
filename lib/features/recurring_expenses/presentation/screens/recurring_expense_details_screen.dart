@@ -78,6 +78,66 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _deleteRecurringExpense(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete recurring expense?'),
+          content: const Text(
+            'This recurring expense schedule will be permanently removed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Keep'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final succeeded = await ref
+        .read(recurringExpenseControllerProvider.notifier)
+        .deleteRecurringExpense(recurringExpenseId: recurringExpense.id);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      final messenger = ScaffoldMessenger.of(context);
+
+      Navigator.of(context).pop();
+
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Recurring expense deleted successfully.'),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Unable to delete the recurring expense. Please try again.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controllerState = ref.watch(recurringExpenseControllerProvider);
@@ -211,6 +271,17 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
                   ? 'Pause schedule'
                   : 'Resume schedule',
             ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: isChangingStatus
+                ? null
+                : () => _deleteRecurringExpense(context, ref),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete recurring expense'),
           ),
         ],
       ),
