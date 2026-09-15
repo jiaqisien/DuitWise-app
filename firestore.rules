@@ -212,6 +212,62 @@ service cloud.firestore {
         && request.resource.data.active is bool;
     }
 
+    function hasValidBudgetFields(uid) {
+      return request.resource.data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'categoryId',
+          'periodType',
+          'startAt',
+          'endAt',
+          'limitMinor',
+          'currency',
+          'alertThreshold',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerId',
+          'name',
+          'categoryId',
+          'periodType',
+          'startAt',
+          'endAt',
+          'limitMinor',
+          'currency',
+          'alertThreshold',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.ownerId == uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && (
+          request.resource.data.categoryId == null
+          || isValidTransactionCategory(
+            'expense',
+            request.resource.data.categoryId
+          )
+        )
+        && request.resource.data.periodType in [
+          'weekly',
+          'monthly',
+          'custom'
+        ]
+        && request.resource.data.startAt is timestamp
+        && request.resource.data.endAt is timestamp
+        && request.resource.data.endAt >= request.resource.data.startAt
+        && request.resource.data.limitMinor is int
+        && request.resource.data.limitMinor > 0
+        && request.resource.data.currency == 'MYR'
+        && request.resource.data.alertThreshold is int
+        && request.resource.data.alertThreshold >= 1
+        && request.resource.data.alertThreshold <= 100
+        && request.resource.data.active is bool;
+    }
 
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
@@ -299,8 +355,37 @@ service cloud.firestore {
         allow delete: if isDocumentOwner(uid)
           && resource.data.ownerId == uid;
       }
-    }
+    
 
+    match /budgets/{budgetId} {
+        allow read: if isDocumentOwner(uid);
+
+        allow create: if isDocumentOwner(uid)
+          && hasValidBudgetFields(uid)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid
+          && hasValidBudgetFields(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'categoryId',
+            'periodType',
+            'startAt',
+            'endAt',
+            'limitMinor',
+            'alertThreshold',
+            'active',
+            'updatedAt'
+          ])
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid;
+      }
+    }
     match /{document=**} {
       allow read, write: if false;
     }
