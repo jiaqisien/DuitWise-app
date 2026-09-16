@@ -105,7 +105,7 @@ class _PersonalPage extends StatelessWidget {
           title: 'Budgets',
           description: 'Set budgets and monitor your spending.',
           icon: Icons.pie_chart_outline,
-          onTap: () => _showComingSoon(context, 'Budget management'),
+          onTap: () => context.push(AppRoutes.budgets),
         ),
         _FeatureCard(
           title: 'Financial reports',

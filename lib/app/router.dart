@@ -15,6 +15,10 @@ import '../features/recurring_expenses/presentation/screens/recurring_expense_fo
 import '../features/recurring_expenses/presentation/screens/recurring_expenses_screen.dart';
 import '../features/recurring_expenses/domain/entities/recurring_expense.dart';
 import '../features/recurring_expenses/presentation/screens/recurring_expense_details_screen.dart';
+import '../features/budgets/presentation/screens/budget_form_screen.dart';
+import '../features/budgets/presentation/screens/budgets_screen.dart';
+import '../features/budgets/domain/entities/budget.dart';
+import '../features/budgets/presentation/screens/budget_details_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -29,6 +33,10 @@ abstract final class AppRoutes {
   static const addRecurringExpense = '/personal/recurring-expenses/add';
   static const recurringExpenseDetails = '/personal/recurring-expenses/details';
   static const editRecurringExpense = '/personal/recurring-expenses/edit';
+  static const budgets = '/personal/budgets';
+  static const addBudget = '/personal/budgets/add';
+  static const budgetDetails = '/personal/budgets/details';
+  static const editBudget = '/personal/budgets/edit';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -136,6 +144,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final recurringExpense = state.extra as RecurringExpense;
 
           return RecurringExpenseFormScreen(recurringExpense: recurringExpense);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.budgets,
+        builder: (context, state) => const BudgetsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.addBudget,
+        builder: (context, state) => const BudgetFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.budgetDetails,
+        builder: (context, state) {
+          final budget = state.extra as Budget;
+
+          return BudgetDetailsScreen(budget: budget);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.editBudget,
+        builder: (context, state) {
+          final budget = state.extra as Budget;
+
+          return BudgetFormScreen(budget: budget);
         },
       ),
     ],

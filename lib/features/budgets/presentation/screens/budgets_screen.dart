@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../application/budget_providers.dart';
 import '../../domain/entities/budget.dart';
 import '../extensions/budget_display_extensions.dart';
+import '../../../../app/router.dart';
 
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
@@ -54,6 +56,13 @@ class BudgetsScreen extends ConsumerWidget {
           );
         },
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          context.push(AppRoutes.addBudget);
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('Add budget'),
+      ),
     );
   }
 }
@@ -77,6 +86,9 @@ class _BudgetCard extends StatelessWidget {
 
     return Card(
       child: ListTile(
+        onTap: () {
+          context.push(AppRoutes.budgetDetails, extra: budget);
+        },
         leading: CircleAvatar(
           child: Icon(
             budget.categoryId == null
