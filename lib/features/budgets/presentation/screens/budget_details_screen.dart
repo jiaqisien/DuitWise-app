@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../domain/entities/budget.dart';
 import '../extensions/budget_display_extensions.dart';
 import '../../../../app/router.dart';
+import '../../application/budget_controller.dart';
 
-class BudgetDetailsScreen extends StatelessWidget {
+class BudgetDetailsScreen extends ConsumerWidget {
   const BudgetDetailsScreen({required this.budget, super.key});
 
   final Budget budget;
@@ -29,8 +31,45 @@ class BudgetDetailsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _changeActiveStatus(BuildContext context, WidgetRef ref) async {
+    final newActiveStatus = !budget.active;
+
+    final succeeded = await ref
+        .read(budgetControllerProvider.notifier)
+        .setBudgetActive(budgetId: budget.id, active: newActiveStatus);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      final messenger = ScaffoldMessenger.of(context);
+
+      Navigator.of(context).pop();
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            newActiveStatus
+                ? 'Budget resumed successfully.'
+                : 'Budget paused successfully.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Unable to update the budget status. Please try again.'),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controllerState = ref.watch(budgetControllerProvider);
+    final isChangingStatus = controllerState.isLoading;
     final categoryName = budget.categoryId == null
         ? 'All expenses'
         : PredefinedTransactionCategories.nameFor(budget.categoryId!);
@@ -118,9 +157,33 @@ class BudgetDetailsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: () => _editBudget(context),
+            onPressed: isChangingStatus ? null : () => _editBudget(context),
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Edit budget'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: isChangingStatus
+                ? null
+                : () => _changeActiveStatus(context, ref),
+            icon: isChangingStatus
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    budget.active
+                        ? Icons.pause_outlined
+                        : Icons.play_arrow_outlined,
+                  ),
+            label: Text(
+              isChangingStatus
+                  ? 'Updating...'
+                  : budget.active
+                  ? 'Pause budget'
+                  : 'Resume budget',
+            ),
           ),
         ],
       ),
