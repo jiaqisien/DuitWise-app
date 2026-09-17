@@ -7,6 +7,9 @@ import '../../application/budget_providers.dart';
 import '../../domain/entities/budget.dart';
 import '../extensions/budget_display_extensions.dart';
 import '../../../../app/router.dart';
+import '../../../../core/domain/value_objects/money.dart';
+import '../../application/budget_usage_provider.dart';
+import '../../domain/entities/budget_enums.dart';
 
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
@@ -67,7 +70,7 @@ class BudgetsScreen extends ConsumerWidget {
   }
 }
 
-class _BudgetCard extends StatelessWidget {
+class _BudgetCard extends ConsumerWidget {
   const _BudgetCard({
     required this.budget,
     required this.formattedStartDate,
@@ -78,52 +81,129 @@ class _BudgetCard extends StatelessWidget {
   final String formattedStartDate;
   final String formattedEndDate;
 
+  Color _statusColour(BuildContext context, BudgetUsageStatus status) {
+    return switch (status) {
+      BudgetUsageStatus.belowThreshold => Colors.green,
+      BudgetUsageStatus.thresholdReached => Colors.orange,
+      BudgetUsageStatus.exceeded => Theme.of(context).colorScheme.error,
+    };
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usage = ref.watch(budgetUsageProvider(budget));
+
     final categoryName = budget.categoryId == null
         ? 'All expenses'
         : PredefinedTransactionCategories.nameFor(budget.categoryId!);
 
     return Card(
-      child: ListTile(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () {
           context.push(AppRoutes.budgetDetails, extra: budget);
         },
-        leading: CircleAvatar(
-          child: Icon(
-            budget.categoryId == null
-                ? Icons.account_balance_wallet_outlined
-                : Icons.category_outlined,
-          ),
-        ),
-        title: Text(budget.name),
-        subtitle: Text(
-          '$categoryName\n'
-          '${budget.periodType.label}: '
-          '$formattedStartDate – $formattedEndDate\n'
-          'Alert at ${budget.alertThresholdPercentage}%',
-        ),
-        isThreeLine: true,
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              budget.limit.formatted,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              budget.active ? 'Active' : 'Paused',
-              style: TextStyle(
-                color: budget.active
-                    ? Colors.green
-                    : Theme.of(context).colorScheme.outline,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    child: Icon(
+                      budget.categoryId == null
+                          ? Icons.account_balance_wallet_outlined
+                          : Icons.category_outlined,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          budget.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(categoryName),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    budget.active ? 'Active' : 'Paused',
+                    style: TextStyle(
+                      color: budget.active
+                          ? Colors.green
+                          : Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Text(
+                '${budget.periodType.label}: '
+                '$formattedStartDate – $formattedEndDate',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              usage.when(
+                loading: () => const LinearProgressIndicator(),
+                error: (error, stackTrace) =>
+                    const Text('Unable to calculate budget usage.'),
+                data: (result) {
+                  final spent = Money(minorUnits: result.spentMinor).formatted;
+
+                  final progress = (result.usagePercentage / 100).clamp(
+                    0.0,
+                    1.0,
+                  );
+
+                  final statusColour = _statusColour(context, result.status);
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '$spent spent',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text('of ${budget.limit.formatted}'),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: progress,
+                        color: statusColour,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              result.status.label,
+                              style: TextStyle(
+                                color: statusColour,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text('${result.usagePercentage.toStringAsFixed(1)}%'),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

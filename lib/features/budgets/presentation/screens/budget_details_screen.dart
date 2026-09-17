@@ -7,6 +7,9 @@ import '../../domain/entities/budget.dart';
 import '../extensions/budget_display_extensions.dart';
 import '../../../../app/router.dart';
 import '../../application/budget_controller.dart';
+import '../../../../core/domain/value_objects/money.dart';
+import '../../application/budget_usage_provider.dart';
+import '../../domain/entities/budget_enums.dart';
 
 class BudgetDetailsScreen extends ConsumerWidget {
   const BudgetDetailsScreen({required this.budget, super.key});
@@ -18,6 +21,14 @@ class BudgetDetailsScreen extends ConsumerWidget {
     final month = date.month.toString().padLeft(2, '0');
 
     return '$day/$month/${date.year}';
+  }
+
+  Color _statusColour(BuildContext context, BudgetUsageStatus status) {
+    return switch (status) {
+      BudgetUsageStatus.belowThreshold => Colors.green,
+      BudgetUsageStatus.thresholdReached => Colors.orange,
+      BudgetUsageStatus.exceeded => Theme.of(context).colorScheme.error,
+    };
   }
 
   Future<void> _editBudget(BuildContext context) async {
@@ -66,10 +77,69 @@ class BudgetDetailsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _deleteBudget(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete budget?'),
+          content: const Text(
+            'This budget will be permanently removed. '
+            'Your personal transactions will not be deleted.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Keep'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    final succeeded = await ref
+        .read(budgetControllerProvider.notifier)
+        .deleteBudget(budgetId: budget.id);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      final messenger = ScaffoldMessenger.of(context);
+
+      Navigator.of(context).pop();
+
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Budget deleted successfully.')),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Unable to delete the budget. Please try again.'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controllerState = ref.watch(budgetControllerProvider);
     final isChangingStatus = controllerState.isLoading;
+    final usage = ref.watch(budgetUsageProvider(budget));
     final categoryName = budget.categoryId == null
         ? 'All expenses'
         : PredefinedTransactionCategories.nameFor(budget.categoryId!);
@@ -120,6 +190,85 @@ class BudgetDetailsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: usage.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => const Text(
+                  'Unable to calculate budget usage.',
+                  textAlign: TextAlign.center,
+                ),
+                data: (result) {
+                  final spent = Money(minorUnits: result.spentMinor).formatted;
+
+                  final remainingAmount = Money(
+                    minorUnits: result.remainingMinor.abs(),
+                  ).formatted;
+
+                  final progress = (result.usagePercentage / 100).clamp(
+                    0.0,
+                    1.0,
+                  );
+
+                  final statusColour = _statusColour(context, result.status);
+
+                  final remainingLabel = result.remainingMinor >= 0
+                      ? 'Remaining'
+                      : 'Over budget by';
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Budget usage',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _UsageValue(label: 'Spent', value: spent),
+                          ),
+                          Expanded(
+                            child: _UsageValue(
+                              label: remainingLabel,
+                              value: remainingAmount,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 8,
+                        color: statusColour,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              result.status.label,
+                              style: TextStyle(
+                                color: statusColour,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${result.usagePercentage.toStringAsFixed(1)}%',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
           Card(
             child: Column(
               children: [
@@ -185,8 +334,43 @@ class BudgetDetailsScreen extends ConsumerWidget {
                   : 'Resume budget',
             ),
           ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: isChangingStatus
+                ? null
+                : () => _deleteBudget(context, ref),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete budget'),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _UsageValue extends StatelessWidget {
+  const _UsageValue({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+        ),
+      ],
     );
   }
 }
