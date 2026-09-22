@@ -19,6 +19,7 @@ import '../features/budgets/presentation/screens/budget_form_screen.dart';
 import '../features/budgets/presentation/screens/budgets_screen.dart';
 import '../features/budgets/domain/entities/budget.dart';
 import '../features/budgets/presentation/screens/budget_details_screen.dart';
+import '../features/personal_reports/presentation/screens/personal_financial_report_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -37,6 +38,7 @@ abstract final class AppRoutes {
   static const addBudget = '/personal/budgets/add';
   static const budgetDetails = '/personal/budgets/details';
   static const editBudget = '/personal/budgets/edit';
+  static const personalFinancialReports = '/personal/reports';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -168,6 +170,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final budget = state.extra as Budget;
 
           return BudgetFormScreen(budget: budget);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.personalFinancialReports,
+        builder: (context, state) {
+          return const PersonalFinancialReportScreen();
         },
       ),
     ],

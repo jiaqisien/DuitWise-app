@@ -89,6 +89,18 @@ class PersonalFinancialReportScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SizedBox(
+          width: double.infinity,
+          child: _SummaryCard(
+            title: 'Balance',
+            value: _formatMoney(report.balanceMinor),
+            icon: Icons.account_balance_wallet_outlined,
+            colour: report.balanceMinor >= 0
+                ? Colors.blue
+                : Theme.of(context).colorScheme.error,
+          ),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -109,15 +121,6 @@ class PersonalFinancialReportScreen extends ConsumerWidget {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        _SummaryCard(
-          title: 'Balance',
-          value: _formatMoney(report.balanceMinor),
-          icon: Icons.account_balance_wallet_outlined,
-          colour: report.balanceMinor >= 0
-              ? Colors.blue
-              : Theme.of(context).colorScheme.error,
         ),
         const SizedBox(height: 24),
         Text(

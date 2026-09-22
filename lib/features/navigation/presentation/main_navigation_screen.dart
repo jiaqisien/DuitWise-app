@@ -111,7 +111,7 @@ class _PersonalPage extends StatelessWidget {
           title: 'Financial reports',
           description: 'Review spending summaries and category totals.',
           icon: Icons.bar_chart_outlined,
-          onTap: () => _showComingSoon(context, 'Personal financial reports'),
+          onTap: () => context.push(AppRoutes.personalFinancialReports),
         ),
         _FeatureCard(
           title: 'Guided financial assistant',
