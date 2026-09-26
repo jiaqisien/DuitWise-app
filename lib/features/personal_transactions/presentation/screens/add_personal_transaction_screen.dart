@@ -8,6 +8,7 @@ import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
 import '../extensions/personal_transaction_display_extensions.dart';
 import '../../domain/entities/personal_transaction.dart';
+import '../../../expense_categorisation/application/expense_category_controller.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -35,6 +36,7 @@ class _AddPersonalTransactionScreenState
   DateTime _occurredAt = DateTime.now();
 
   late String _categoryId;
+  late bool _aiAssisted;
 
   @override
   void initState() {
@@ -46,6 +48,8 @@ class _AddPersonalTransactionScreenState
     _categoryId =
         existingTransaction?.categoryId ??
         PredefinedTransactionCategories.forType(_type).first.id;
+
+    _aiAssisted = existingTransaction?.aiAssisted ?? false;
 
     if (existingTransaction != null) {
       _amountController.text = existingTransaction.amount.majorUnits
@@ -69,7 +73,10 @@ class _AddPersonalTransactionScreenState
     setState(() {
       _type = type;
       _categoryId = PredefinedTransactionCategories.forType(type).first.id;
+      _aiAssisted = false;
     });
+
+    ref.read(expenseCategoryControllerProvider.notifier).clearSuggestion();
   }
 
   Future<void> _selectDate() async {
@@ -110,6 +117,115 @@ class _AddPersonalTransactionScreenState
     return null;
   }
 
+  Future<void> _requestCategorySuggestion() async {
+    if (_type != PersonalTransactionType.expense) {
+      return;
+    }
+
+    final amountMinor = MoneyInputParser.parseToMinorUnits(
+      _amountController.text,
+    );
+
+    if (amountMinor == null || amountMinor <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enter a valid expense amount before requesting a suggestion.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final note = _noteController.text.trim();
+
+    if (note.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a short note describing the expense first.'),
+        ),
+      );
+      return;
+    }
+
+    final suggestion = await ref
+        .read(expenseCategoryControllerProvider.notifier)
+        .suggestCategory(
+          amountMinor: amountMinor,
+          paymentMethod: _paymentMethod.name,
+          note: note,
+        );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (suggestion == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to suggest a category. '
+            'You can select one manually or try again.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final categoryName = PredefinedTransactionCategories.nameFor(
+      suggestion.categoryId,
+    );
+
+    final applySuggestion = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Category suggestion'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                categoryName,
+                style: Theme.of(dialogContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Text(suggestion.reason),
+              const SizedBox(height: 12),
+              const Text(
+                'You can apply this suggestion and still change '
+                'the category before saving.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Keep current'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('Apply suggestion'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (applySuggestion != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _categoryId = suggestion.categoryId;
+      _aiAssisted = true;
+    });
+  }
+
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -134,6 +250,8 @@ class _AddPersonalTransactionScreenState
                 occurredAt: _occurredAt,
                 categoryId: _categoryId,
                 paymentMethod: _paymentMethod,
+                aiAssisted:
+                    _type == PersonalTransactionType.expense && _aiAssisted,
                 note: _noteController.text,
               )
         : await ref
@@ -145,6 +263,8 @@ class _AddPersonalTransactionScreenState
                 occurredAt: _occurredAt,
                 categoryId: _categoryId,
                 paymentMethod: _paymentMethod,
+                aiAssisted:
+                    _type == PersonalTransactionType.expense && _aiAssisted,
                 note: _noteController.text,
               );
 
@@ -178,6 +298,8 @@ class _AddPersonalTransactionScreenState
   Widget build(BuildContext context) {
     final controllerState = ref.watch(personalTransactionControllerProvider);
     final isSaving = controllerState.isLoading;
+    final suggestionState = ref.watch(expenseCategoryControllerProvider);
+    final isSuggesting = suggestionState.isLoading;
     final categories = PredefinedTransactionCategories.forType(_type);
 
     return Scaffold(
@@ -311,6 +433,45 @@ class _AddPersonalTransactionScreenState
                   border: OutlineInputBorder(),
                 ),
               ),
+              if (_type == PersonalTransactionType.expense) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: isSaving || isSuggesting
+                      ? null
+                      : _requestCategorySuggestion,
+                  icon: isSuggesting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.auto_awesome_outlined),
+                  label: Text(
+                    isSuggesting
+                        ? 'Getting suggestion...'
+                        : 'Suggest category with AI',
+                  ),
+                ),
+                if (_aiAssisted) ...[
+                  const SizedBox(height: 8),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 18,
+                        color: Colors.green,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'AI suggestion applied. '
+                          'You can still change the category.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: isSaving ? null : _saveTransaction,

@@ -24,6 +24,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
     required String categoryId,
     required PaymentMethod paymentMethod,
     String? note,
+    bool aiAssisted = false,
   }) async {
     final authenticatedUser = ref.read(authenticationStateProvider).value;
 
@@ -46,7 +47,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
       note: _normaliseOptionalText(note),
       source: PersonalTransactionSource.manual,
       status: PersonalTransactionStatus.confirmed,
-      aiAssisted: false,
+      aiAssisted: aiAssisted,
     );
 
     state = const AsyncLoading();
@@ -66,6 +67,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
     required String categoryId,
     required PaymentMethod paymentMethod,
     String? note,
+    bool aiAssisted = false,
   }) async {
     final authenticatedUser = ref.read(authenticationStateProvider).value;
 
@@ -89,7 +91,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
       note: _normaliseOptionalText(note),
       source: originalTransaction.source,
       status: originalTransaction.status,
-      aiAssisted: originalTransaction.aiAssisted,
+      aiAssisted: originalTransaction.aiAssisted || aiAssisted,
       groupId: originalTransaction.groupId,
       groupExpenseId: originalTransaction.groupExpenseId,
       settlementId: originalTransaction.settlementId,

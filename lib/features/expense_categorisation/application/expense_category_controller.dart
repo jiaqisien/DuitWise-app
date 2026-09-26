@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/entities/expense_category_suggestion.dart';
 import 'expense_category_providers.dart';
 
-final expenseCategoryControllerProvider = AsyncNotifierProvider<
-    ExpenseCategoryController,
-    ExpenseCategorySuggestion?>(
-  ExpenseCategoryController.new,
-);
+final expenseCategoryControllerProvider =
+    AsyncNotifierProvider<
+      ExpenseCategoryController,
+      ExpenseCategorySuggestion?
+    >(ExpenseCategoryController.new);
 
 class ExpenseCategoryController
     extends AsyncNotifier<ExpenseCategorySuggestion?> {
