@@ -125,7 +125,7 @@ export const suggestExpenseCategory = onCall(
   {
     region: "asia-southeast1",
     secrets: [geminiApiKey],
-    timeoutSeconds: 30,
+    timeoutSeconds: 16,
     memory: "256MiB",
     maxInstances: 5,
   },
@@ -156,45 +156,96 @@ export const suggestExpenseCategory = onCall(
         apiKey: geminiApiKey.value(),
       });
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseJsonSchema: {
-            type: "object",
-            properties: {
-              categoryId: {
-                type: "string",
-                enum: [...expenseCategoryIds],
-              },
-              reason: {
-                type: "string",
-                description: "A short explanation for the selected category.",
-              },
-            },
-            required: ["categoryId", "reason"],
-            additionalProperties: false,
-          },
-        },
-      });
+      const modelNames = [
+        "gemini-3.5-flash-lite",
+      ];
 
-      if (response.text === undefined || response.text.trim().length === 0) {
-        throw new Error("Gemini returned an empty response.");
+      let lastError: unknown;
+
+      for (const modelName of modelNames) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: {
+                temperature: 0.1,
+                responseMimeType: "application/json",
+                responseJsonSchema: {
+                  type: "object",
+                  properties: {
+                    categoryId: {
+                      type: "string",
+                      enum: [...expenseCategoryIds],
+                    },
+                    reason: {
+                      type: "string",
+                      description:
+                        "A short explanation for the selected category.",
+                    },
+                  },
+                  required: ["categoryId", "reason"],
+                  additionalProperties: false,
+                },
+              },
+            });
+
+            if (
+              response.text === undefined ||
+              response.text.trim().length === 0
+            ) {
+              throw new Error("Gemini returned an empty response.");
+            }
+
+            return validateGeminiResponse(response.text);
+          } catch (error) {
+            lastError = error;
+
+            const errorMessage =
+              error instanceof Error ?
+                error.message :
+                String(error);
+
+            const isTemporaryError =
+              errorMessage.includes("\"code\":429") ||
+              errorMessage.includes("\"code\":500") ||
+              errorMessage.includes("\"code\":503") ||
+              errorMessage.includes("RESOURCE_EXHAUSTED") ||
+              errorMessage.includes("UNAVAILABLE");
+
+            logger.warn("Gemini model attempt failed.", {
+              modelName,
+              attempt,
+              isTemporaryError,
+              errorMessage,
+            });
+
+            if (!isTemporaryError) {
+              throw error;
+            }
+
+            if (attempt < 2) {
+              await new Promise<void>((resolve) => {
+                setTimeout(resolve, 1000);
+              });
+            }
+          }
+        }
       }
 
-      return validateGeminiResponse(response.text);
+      throw lastError ?? new Error("All Gemini models were unavailable.");
     } catch (error) {
       logger.error("Gemini category suggestion failed.", {
-        message: error instanceof Error ?
-          error.message :
-          "Unknown Gemini error",
+        errorMessage:
+          error instanceof Error ?
+            error.message :
+            "Unknown Gemini error",
       });
 
       throw new HttpsError(
-        "internal",
-        "A category suggestion is currently unavailable.",
+        "unavailable",
+        "The AI suggestion is temporarily unavailable. " +
+          "Please select a category manually.",
       );
     }
   },
