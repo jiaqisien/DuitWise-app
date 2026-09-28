@@ -269,6 +269,49 @@ service cloud.firestore {
         && request.resource.data.active is bool;
     }
 
+    function hasValidUserNotificationFields(uid, notificationId) {
+      return request.resource.data.keys().hasOnly([
+          'ownerId',
+          'type',
+          'title',
+          'message',
+          'budgetId',
+          'referenceId',
+          'usagePercentage',
+          'read',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerId',
+          'type',
+          'title',
+          'message',
+          'budgetId',
+          'referenceId',
+          'usagePercentage',
+          'read',
+          'createdAt'
+        ])
+        && request.resource.data.ownerId == uid
+        && request.resource.data.type in [
+          'budget_threshold',
+          'budget_exceeded'
+        ]
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 300
+        && request.resource.data.budgetId is string
+        && request.resource.data.budgetId.size() > 0
+        && request.resource.data.referenceId == notificationId
+        && request.resource.data.usagePercentage is number
+        && request.resource.data.usagePercentage >= 0
+        && request.resource.data.read is bool
+        && request.resource.data.createdAt is timestamp;
+    }
+
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
         && hasValidUserProfileFields(uid);
@@ -385,6 +428,22 @@ service cloud.firestore {
 
         allow delete: if isDocumentOwner(uid)
           && resource.data.ownerId == uid;
+      }
+      
+      match /userNotifications/{notificationId} {
+        allow read: if isDocumentOwner(uid);
+
+        allow create: if false;
+
+        allow update: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid
+          && hasValidUserNotificationFields(uid, notificationId)
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'read'
+            ]);
+
+        allow delete: if false;
       }
     }
     match /{document=**} {
