@@ -219,12 +219,9 @@ export const monitorBudgetAlerts = onDocumentWritten(
           type: calculation.alertType,
           title: alertText.title,
           message: alertText.message,
-          budgetId: budgetDocument.id,
-          referenceId: alertReference,
-          usagePercentage: Number(
-            calculation.usagePercentage.toFixed(2),
-          ),
-          read: false,
+          referenceType: "budget",
+          referenceId: budgetDocument.id,
+          isRead: false,
           createdAt: FieldValue.serverTimestamp(),
         });
       });

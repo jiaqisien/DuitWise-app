@@ -11,8 +11,7 @@ export interface BudgetAlert {
   type: BudgetAlertType;
   title: string;
   message: string;
-  budgetId: string;
+  referenceType: "budget";
   referenceId: string;
-  usagePercentage: number;
-  read: boolean;
+  isRead: boolean;
 }

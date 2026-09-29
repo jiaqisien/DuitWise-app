@@ -269,47 +269,59 @@ service cloud.firestore {
         && request.resource.data.active is bool;
     }
 
-    function hasValidUserNotificationFields(uid, notificationId) {
+    function hasValidUserNotificationFields(uid) {
       return request.resource.data.keys().hasOnly([
           'ownerId',
           'type',
           'title',
           'message',
-          'budgetId',
+          'referenceType',
           'referenceId',
-          'usagePercentage',
-          'read',
-          'createdAt'
+          'isRead',
+          'createdAt',
+          'readAt'
         ])
         && request.resource.data.keys().hasAll([
           'ownerId',
           'type',
           'title',
           'message',
-          'budgetId',
-          'referenceId',
-          'usagePercentage',
-          'read',
+          'isRead',
           'createdAt'
         ])
         && request.resource.data.ownerId == uid
-        && request.resource.data.type in [
-          'budget_threshold',
-          'budget_exceeded'
-        ]
+        && request.resource.data.type is string
+        && request.resource.data.type.size() > 0
+        && request.resource.data.type.size() <= 50
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 100
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
         && request.resource.data.message.size() <= 300
-        && request.resource.data.budgetId is string
-        && request.resource.data.budgetId.size() > 0
-        && request.resource.data.referenceId == notificationId
-        && request.resource.data.usagePercentage is number
-        && request.resource.data.usagePercentage >= 0
-        && request.resource.data.read is bool
-        && request.resource.data.createdAt is timestamp;
+        && (
+          !('referenceType' in request.resource.data)
+          || request.resource.data.referenceType == null
+          || (
+            request.resource.data.referenceType is string
+            && request.resource.data.referenceType.size() > 0
+          )
+        )
+        && (
+          !('referenceId' in request.resource.data)
+          || request.resource.data.referenceId == null
+          || (
+            request.resource.data.referenceId is string
+            && request.resource.data.referenceId.size() > 0
+          )
+        )
+        && request.resource.data.isRead is bool
+        && request.resource.data.createdAt is timestamp
+        && (
+          !('readAt' in request.resource.data)
+          || request.resource.data.readAt == null
+          || request.resource.data.readAt is timestamp
+        );
     }
 
     match /users/{uid} {
@@ -437,10 +449,11 @@ service cloud.firestore {
 
         allow update: if isDocumentOwner(uid)
           && resource.data.ownerId == uid
-          && hasValidUserNotificationFields(uid, notificationId)
+          && hasValidUserNotificationFields(uid)
           && request.resource.data.diff(resource.data)
             .affectedKeys().hasOnly([
-              'read'
+              'isRead',
+              'readAt'
             ]);
 
         allow delete: if false;
