@@ -188,7 +188,7 @@ export const monitorBudgetAlerts = onDocumentWritten(
         continue;
       }
 
-      const alertReference = createBudgetAlertReference(
+      const notificationId = createBudgetAlertReference(
         budgetDocument.id,
         calculation.alertType,
         budget.startAt.toMillis(),
@@ -197,7 +197,7 @@ export const monitorBudgetAlerts = onDocumentWritten(
 
       const notificationReference = userReference
         .collection("userNotifications")
-        .doc(alertReference);
+        .doc(notificationId);
 
       const alertText = createAlertText(
         calculation.alertType,
@@ -230,7 +230,7 @@ export const monitorBudgetAlerts = onDocumentWritten(
         uid,
         budgetId: budgetDocument.id,
         alertType: calculation.alertType,
-        referenceId: alertReference,
+        notificationId,
       });
     }
   },
