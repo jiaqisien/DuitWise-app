@@ -11,8 +11,7 @@ void main() {
     required int amountMinor,
     required String categoryId,
     required DateTime occurredAt,
-    PersonalTransactionStatus status =
-        PersonalTransactionStatus.confirmed,
+    PersonalTransactionStatus status = PersonalTransactionStatus.confirmed,
   }) {
     return PersonalTransaction(
       id: id,
@@ -96,14 +95,8 @@ void main() {
         endAt: DateTime(2026, 6, 30, 23, 59, 59),
       );
 
-      expect(
-        report.expenseByCategoryMinor['expense_food'],
-        5000,
-      );
-      expect(
-        report.expenseByCategoryMinor['expense_transport'],
-        1500,
-      );
+      expect(report.expenseByCategoryMinor['expense_food'], 5000);
+      expect(report.expenseByCategoryMinor['expense_transport'], 1500);
     });
 
     test('groups expenses by month in chronological order', () {
