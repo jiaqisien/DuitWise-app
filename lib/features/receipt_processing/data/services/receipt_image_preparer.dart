@@ -1,20 +1,6 @@
 import 'dart:typed_data';
-
+import '../../domain/entities/prepared_receipt_image.dart';
 import 'package:image/image.dart' as image_library;
-
-class PreparedReceiptImage {
-  const PreparedReceiptImage({
-    required this.bytes,
-    required this.mimeType,
-    required this.width,
-    required this.height,
-  });
-
-  final Uint8List bytes;
-  final String mimeType;
-  final int width;
-  final int height;
-}
 
 abstract final class ReceiptImagePreparer {
   static const int maximumInputBytes = 10 * 1024 * 1024;
