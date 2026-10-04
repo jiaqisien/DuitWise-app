@@ -20,6 +20,7 @@ import '../features/budgets/presentation/screens/budgets_screen.dart';
 import '../features/budgets/domain/entities/budget.dart';
 import '../features/budgets/presentation/screens/budget_details_screen.dart';
 import '../features/personal_reports/presentation/screens/personal_financial_report_screen.dart';
+import '../features/receipt_processing/presentation/screens/receipt_capture_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -39,6 +40,7 @@ abstract final class AppRoutes {
   static const budgetDetails = '/personal/budgets/details';
   static const editBudget = '/personal/budgets/edit';
   static const personalFinancialReports = '/personal/reports';
+  static const scanReceipt = '/receipts/scan';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -176,6 +178,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.personalFinancialReports,
         builder: (context, state) {
           return const PersonalFinancialReportScreen();
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.scanReceipt,
+        builder: (context, state) {
+          return const ReceiptCaptureScreen();
         },
       ),
     ],

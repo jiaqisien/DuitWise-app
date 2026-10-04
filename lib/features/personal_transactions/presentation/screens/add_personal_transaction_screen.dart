@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/formatters/money_input_parser.dart';
 import '../../application/personal_transaction_controller.dart';
@@ -9,6 +10,7 @@ import '../../domain/entities/transaction_category.dart';
 import '../extensions/personal_transaction_display_extensions.dart';
 import '../../domain/entities/personal_transaction.dart';
 import '../../../expense_categorisation/application/expense_category_controller.dart';
+import '../../../../app/router.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -226,6 +228,10 @@ class _AddPersonalTransactionScreenState
     });
   }
 
+  Future<void> _openReceiptScanner() async {
+    await context.push(AppRoutes.scanReceipt);
+  }
+
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -339,6 +345,20 @@ class _AddPersonalTransactionScreenState
                       },
               ),
               const SizedBox(height: 20),
+              if (_type == PersonalTransactionType.expense && !_isEditing) ...[
+                OutlinedButton.icon(
+                  onPressed: isSaving ? null : _openReceiptScanner,
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  label: const Text('Scan receipt'),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'DuitWise will return the confirmed receipt details '
+                  'to this expense form.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 20),
+              ],
               TextFormField(
                 controller: _amountController,
                 enabled: !isSaving,
