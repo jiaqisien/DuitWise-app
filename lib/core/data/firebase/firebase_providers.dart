@@ -18,7 +18,7 @@ final firebaseFunctionsProvider = Provider<FirebaseFunctions>((ref) {
   if (kDebugMode) {
     const emulatorHost = String.fromEnvironment(
       'FUNCTIONS_EMULATOR_HOST',
-      defaultValue: '127.0.0.1',
+      defaultValue: 'localhost',
     );
 
     functions.useFunctionsEmulator(emulatorHost, 5001);
