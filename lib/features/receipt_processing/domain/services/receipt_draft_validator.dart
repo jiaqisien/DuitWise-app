@@ -10,12 +10,30 @@ abstract final class ReceiptDraftValidator {
       errors.add('The merchant name is required.');
     }
 
-    if (draft.transactionDate.isAfter(DateTime.now())) {
+    if (draft.transactionDate == null) {
+      errors.add('The transaction date is required.');
+    } else if (draft.transactionDate!.isAfter(DateTime.now())) {
       errors.add('The transaction date cannot be in the future.');
     }
 
     if (draft.currency != 'MYR') {
       errors.add('Only MYR receipts are currently supported.');
+    }
+
+    if (draft.subtotalMinor < 0) {
+      errors.add('The receipt subtotal cannot be negative.');
+    }
+
+    if (draft.taxMinor < 0) {
+      errors.add('The receipt tax cannot be negative.');
+    }
+
+    if (draft.serviceChargeMinor < 0) {
+      errors.add('The receipt service charge cannot be negative.');
+    }
+
+    if (draft.totalMinor <= 0) {
+      errors.add('The receipt total must be greater than zero.');
     }
 
     if (draft.lineItems.isEmpty) {

@@ -12,16 +12,10 @@ class ReceiptDraft {
     required this.currency,
     required this.categoryId,
     required this.aiAssisted,
-  }) : assert(merchantName != ''),
-       assert(subtotalMinor >= 0),
-       assert(taxMinor >= 0),
-       assert(serviceChargeMinor >= 0),
-       assert(totalMinor > 0),
-       assert(currency != ''),
-       assert(categoryId != '');
+  });
 
   final String merchantName;
-  final DateTime transactionDate;
+  final DateTime? transactionDate;
   final List<ReceiptLineItem> lineItems;
 
   final int subtotalMinor;
