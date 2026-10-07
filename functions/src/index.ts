@@ -12,3 +12,7 @@ export {
 export {
   monitorBudgetAlerts,
 } from "./budget/monitor_budget_alerts";
+
+export {
+  processReceipt,
+} from "./receipt/process_receipt";
