@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/domain/value_objects/money.dart';
 import '../../domain/entities/personal_transaction.dart';
 import '../../domain/entities/personal_transaction_enums.dart';
+import '../../domain/entities/personal_receipt_details.dart';
 
 abstract final class PersonalTransactionMapper {
   static Map<String, Object?> toFirestore(PersonalTransaction transaction) {
@@ -15,6 +16,7 @@ abstract final class PersonalTransactionMapper {
       'categoryId': transaction.categoryId,
       'paymentMethod': transaction.paymentMethod.name,
       'note': transaction.note,
+      'receiptDetails': _receiptDetailsToFirestore(transaction.receiptDetails),
       'source': transaction.source.name,
       'groupId': transaction.groupId,
       'groupExpenseId': transaction.groupExpenseId,
@@ -51,6 +53,7 @@ abstract final class PersonalTransactionMapper {
         data['paymentMethod'] as String,
       ),
       note: data['note'] as String?,
+      receiptDetails: _receiptDetailsFromFirestore(data['receiptDetails']),
       source: PersonalTransactionSource.values.byName(data['source'] as String),
       groupId: data['groupId'] as String?,
       groupExpenseId: data['groupExpenseId'] as String?,
@@ -61,6 +64,104 @@ abstract final class PersonalTransactionMapper {
       aiAssisted: data['aiAssisted'] as bool,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  static Map<String, Object?>? _receiptDetailsToFirestore(
+    PersonalReceiptDetails? details,
+  ) {
+    if (details == null) {
+      return null;
+    }
+
+    return {
+      'merchantName': details.merchantName,
+      'subtotalMinor': details.subtotalMinor,
+      'taxMinor': details.taxMinor,
+      'serviceChargeMinor': details.serviceChargeMinor,
+      'items': details.items
+          .map(
+            (item) => {
+              'name': item.name,
+              'quantity': item.quantity,
+              'unitAmountMinor': item.unitAmountMinor,
+              'subtotalMinor': item.subtotalMinor,
+              'categoryId': item.categoryId,
+            },
+          )
+          .toList(growable: false),
+    };
+  }
+
+  static PersonalReceiptDetails? _receiptDetailsFromFirestore(Object? value) {
+    if (value == null) {
+      return null;
+    }
+
+    if (value is! Map) {
+      throw const FormatException(
+        'The stored receipt details have an invalid format.',
+      );
+    }
+
+    final data = Map<String, dynamic>.from(value);
+    final merchantName = data['merchantName'];
+    final subtotalMinor = data['subtotalMinor'];
+    final taxMinor = data['taxMinor'];
+    final serviceChargeMinor = data['serviceChargeMinor'];
+    final rawItems = data['items'];
+
+    if (merchantName is! String ||
+        subtotalMinor is! int ||
+        taxMinor is! int ||
+        serviceChargeMinor is! int ||
+        rawItems is! List) {
+      throw const FormatException(
+        'The stored receipt details contain invalid information.',
+      );
+    }
+
+    final items = rawItems
+        .map((value) {
+          if (value is! Map) {
+            throw const FormatException(
+              'A stored receipt item has an invalid format.',
+            );
+          }
+
+          final item = Map<String, dynamic>.from(value);
+          final name = item['name'];
+          final quantity = item['quantity'];
+          final unitAmountMinor = item['unitAmountMinor'];
+          final itemSubtotalMinor = item['subtotalMinor'];
+          final categoryId = item['categoryId'];
+
+          if (name is! String ||
+              quantity is! int ||
+              unitAmountMinor is! int ||
+              itemSubtotalMinor is! int ||
+              categoryId is! String) {
+            throw const FormatException(
+              'A stored receipt item contains invalid information.',
+            );
+          }
+
+          return PersonalReceiptItem(
+            name: name,
+            quantity: quantity,
+            unitAmountMinor: unitAmountMinor,
+            subtotalMinor: itemSubtotalMinor,
+            categoryId: categoryId,
+          );
+        })
+        .toList(growable: false);
+
+    return PersonalReceiptDetails(
+      merchantName: merchantName,
+      subtotalMinor: subtotalMinor,
+      taxMinor: taxMinor,
+      serviceChargeMinor: serviceChargeMinor,
+      items: items,
     );
   }
 }

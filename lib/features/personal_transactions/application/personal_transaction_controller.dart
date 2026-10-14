@@ -7,6 +7,7 @@ import '../../authentication/application/authentication_providers.dart';
 import '../domain/entities/personal_transaction.dart';
 import '../domain/entities/personal_transaction_enums.dart';
 import 'personal_transaction_providers.dart';
+import '../domain/entities/personal_receipt_details.dart';
 
 final personalTransactionControllerProvider =
     AsyncNotifierProvider<PersonalTransactionController, void>(
@@ -24,6 +25,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
     required String categoryId,
     required PaymentMethod paymentMethod,
     PersonalTransactionSource source = PersonalTransactionSource.manual,
+    PersonalReceiptDetails? receiptDetails,
     String? note,
     bool aiAssisted = false,
   }) async {
@@ -46,6 +48,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
       categoryId: categoryId.trim(),
       paymentMethod: paymentMethod,
       note: _normaliseOptionalText(note),
+      receiptDetails: receiptDetails,
       source: source,
       status: PersonalTransactionStatus.confirmed,
       aiAssisted: aiAssisted,
@@ -90,6 +93,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
       categoryId: categoryId.trim(),
       paymentMethod: paymentMethod,
       note: _normaliseOptionalText(note),
+      receiptDetails: originalTransaction.receiptDetails,
       source: originalTransaction.source,
       status: originalTransaction.status,
       aiAssisted: originalTransaction.aiAssisted || aiAssisted,

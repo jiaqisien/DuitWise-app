@@ -1,5 +1,6 @@
 import '../../../../core/domain/value_objects/money.dart';
 import 'personal_transaction_enums.dart';
+import 'personal_receipt_details.dart';
 
 class PersonalTransaction {
   PersonalTransaction({
@@ -14,6 +15,7 @@ class PersonalTransaction {
     required this.status,
     required this.aiAssisted,
     this.note,
+    this.receiptDetails,
     this.groupId,
     this.groupExpenseId,
     this.settlementId,
@@ -33,6 +35,7 @@ class PersonalTransaction {
   final String categoryId;
   final PaymentMethod paymentMethod;
   final String? note;
+  final PersonalReceiptDetails? receiptDetails;
   final PersonalTransactionSource source;
   final String? groupId;
   final String? groupExpenseId;
