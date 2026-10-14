@@ -11,6 +11,7 @@ import '../extensions/personal_transaction_display_extensions.dart';
 import '../../domain/entities/personal_transaction.dart';
 import '../../../expense_categorisation/application/expense_category_controller.dart';
 import '../../../../app/router.dart';
+import '../../../receipt_processing/domain/entities/receipt_draft.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -39,6 +40,7 @@ class _AddPersonalTransactionScreenState
 
   late String _categoryId;
   late bool _aiAssisted;
+  late PersonalTransactionSource _source;
 
   @override
   void initState() {
@@ -52,6 +54,7 @@ class _AddPersonalTransactionScreenState
         PredefinedTransactionCategories.forType(_type).first.id;
 
     _aiAssisted = existingTransaction?.aiAssisted ?? false;
+    _source = existingTransaction?.source ?? PersonalTransactionSource.manual;
 
     if (existingTransaction != null) {
       _amountController.text = existingTransaction.amount.majorUnits
@@ -76,6 +79,7 @@ class _AddPersonalTransactionScreenState
       _type = type;
       _categoryId = PredefinedTransactionCategories.forType(type).first.id;
       _aiAssisted = false;
+      _source = PersonalTransactionSource.manual;
     });
 
     ref.read(expenseCategoryControllerProvider.notifier).clearSuggestion();
@@ -229,7 +233,32 @@ class _AddPersonalTransactionScreenState
   }
 
   Future<void> _openReceiptScanner() async {
-    await context.push(AppRoutes.scanReceipt);
+    final receipt = await context.push<ReceiptDraft>(AppRoutes.scanReceipt);
+
+    if (receipt == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      // Fill the expense form with the user-confirmed receipt values.
+      _amountController.text = (receipt.totalMinor / 100).toStringAsFixed(2);
+      _occurredAt = receipt.transactionDate ?? DateTime.now();
+      _categoryId = receipt.categoryId;
+      _aiAssisted = receipt.aiAssisted;
+      _source = PersonalTransactionSource.receipt;
+
+      if (_noteController.text.trim().isEmpty) {
+        _noteController.text = receipt.merchantName;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'The confirmed receipt details were added to the expense form.',
+        ),
+      ),
+    );
   }
 
   Future<void> _saveTransaction() async {
@@ -250,12 +279,13 @@ class _AddPersonalTransactionScreenState
     final succeeded = existingTransaction == null
         ? await ref
               .read(personalTransactionControllerProvider.notifier)
-              .createManualTransaction(
+              .createTransaction(
                 type: _type,
                 amountMinor: amountMinor,
                 occurredAt: _occurredAt,
                 categoryId: _categoryId,
                 paymentMethod: _paymentMethod,
+                source: _source,
                 aiAssisted:
                     _type == PersonalTransactionType.expense && _aiAssisted,
                 note: _noteController.text,

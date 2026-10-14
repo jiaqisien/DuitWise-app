@@ -17,12 +17,13 @@ class PersonalTransactionController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<bool> createManualTransaction({
+  Future<bool> createTransaction({
     required PersonalTransactionType type,
     required int amountMinor,
     required DateTime occurredAt,
     required String categoryId,
     required PaymentMethod paymentMethod,
+    PersonalTransactionSource source = PersonalTransactionSource.manual,
     String? note,
     bool aiAssisted = false,
   }) async {
@@ -45,7 +46,7 @@ class PersonalTransactionController extends AsyncNotifier<void> {
       categoryId: categoryId.trim(),
       paymentMethod: paymentMethod,
       note: _normaliseOptionalText(note),
-      source: PersonalTransactionSource.manual,
+      source: source,
       status: PersonalTransactionStatus.confirmed,
       aiAssisted: aiAssisted,
     );

@@ -350,7 +350,7 @@ service cloud.firestore {
 
         allow create: if isDocumentOwner(uid)
           && hasValidPersonalTransactionFields(uid)
-          && request.resource.data.source == 'manual'
+          && request.resource.data.source in ['manual', 'receipt']
           && request.resource.data.groupId == null
           && request.resource.data.groupExpenseId == null
           && request.resource.data.settlementId == null
@@ -361,7 +361,7 @@ service cloud.firestore {
 
         allow update: if isDocumentOwner(uid)
           && resource.data.ownerId == uid
-          && resource.data.source == 'manual'
+          && resource.data.source in ['manual', 'receipt']
           && hasValidPersonalTransactionFields(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'type',
@@ -378,7 +378,7 @@ service cloud.firestore {
 
         allow delete: if isDocumentOwner(uid)
           && resource.data.ownerId == uid
-          && resource.data.source == 'manual';
+          && resource.data.source in ['manual', 'receipt'];
       }
 
       match /recurringExpenses/{recurringExpenseId} {
