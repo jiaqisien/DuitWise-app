@@ -9,6 +9,7 @@ import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
 import '../extensions/personal_transaction_display_extensions.dart';
 import '../icons/transaction_category_icons.dart';
+import '../../domain/entities/personal_receipt_details.dart';
 
 class PersonalTransactionDetailsScreen extends ConsumerWidget {
   const PersonalTransactionDetailsScreen({
@@ -91,6 +92,7 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
     final isDeleting = controllerState.isLoading;
     final isIncome = transaction.type == PersonalTransactionType.income;
     final colour = isIncome ? Colors.green : Colors.red;
+    final receiptDetails = transaction.receiptDetails;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Transaction details')),
@@ -164,6 +166,10 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (receiptDetails != null) ...[
+            const SizedBox(height: 16),
+            _ReceiptBreakdownCard(details: receiptDetails),
+          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: isDeleting ? null : () => _editTransaction(context),
@@ -184,6 +190,94 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
                 : const Icon(Icons.delete_outline),
             label: Text(isDeleting ? 'Deleting...' : 'Delete transaction'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptBreakdownCard extends StatelessWidget {
+  const _ReceiptBreakdownCard({required this.details});
+
+  final PersonalReceiptDetails details;
+
+  String _formatMoney(int amountMinor) {
+    return 'RM ${(amountMinor / 100).toStringAsFixed(2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totalMinor =
+        details.subtotalMinor + details.taxMinor + details.serviceChargeMinor;
+
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: const Text('Receipt breakdown'),
+        subtitle: Text(details.merchantName),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          ...details.items.map(
+            (item) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(item.name),
+              subtitle: Text(
+                '${item.quantity} x '
+                '${_formatMoney(item.unitAmountMinor)}\n'
+                '${PredefinedTransactionCategories.nameFor(item.categoryId)}',
+              ),
+              isThreeLine: true,
+              trailing: Text(_formatMoney(item.subtotalMinor)),
+            ),
+          ),
+          const Divider(),
+          _ReceiptAmountRow(
+            label: 'Subtotal',
+            value: _formatMoney(details.subtotalMinor),
+          ),
+          _ReceiptAmountRow(
+            label: 'Tax',
+            value: _formatMoney(details.taxMinor),
+          ),
+          _ReceiptAmountRow(
+            label: 'Service charge',
+            value: _formatMoney(details.serviceChargeMinor),
+          ),
+          const Divider(),
+          _ReceiptAmountRow(
+            label: 'Total',
+            value: _formatMoney(totalMinor),
+            emphasised: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptAmountRow extends StatelessWidget {
+  const _ReceiptAmountRow({
+    required this.label,
+    required this.value,
+    this.emphasised = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasised;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = emphasised
+        ? Theme.of(context).textTheme.titleMedium
+        : Theme.of(context).textTheme.bodyMedium;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
         ],
       ),
     );

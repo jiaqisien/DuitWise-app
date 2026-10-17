@@ -85,6 +85,42 @@ service cloud.firestore {
       ];
     }
 
+    function hasValidPersonalReceiptDetails() {
+      let details = request.resource.data.receiptDetails;
+
+      return details is map
+        && details.keys().hasOnly([
+          'merchantName',
+          'subtotalMinor',
+          'taxMinor',
+          'serviceChargeMinor',
+          'items'
+        ])
+        && details.keys().hasAll([
+          'merchantName',
+          'subtotalMinor',
+          'taxMinor',
+          'serviceChargeMinor',
+          'items'
+        ])
+        && details.merchantName is string
+        && details.merchantName.size() > 0
+        && details.merchantName.size() <= 100
+        && details.subtotalMinor is int
+        && details.subtotalMinor >= 0
+        && details.taxMinor is int
+        && details.taxMinor >= 0
+        && details.serviceChargeMinor is int
+        && details.serviceChargeMinor >= 0
+        && details.items is list
+        && details.items.size() > 0
+        && details.items.size() <= 100
+        && request.resource.data.amountMinor
+          == details.subtotalMinor
+            + details.taxMinor
+            + details.serviceChargeMinor;
+    }
+
     function hasValidPersonalTransactionFields(uid) {
       return request.resource.data.keys().hasOnly([
           'ownerId',
@@ -95,6 +131,7 @@ service cloud.firestore {
           'categoryId',
           'paymentMethod',
           'note',
+          'receiptDetails',
           'source',
           'groupId',
           'groupExpenseId',
@@ -114,6 +151,7 @@ service cloud.firestore {
           'occurredAt',
           'categoryId',
           'paymentMethod',
+          'receiptDetails',
           'source',
           'status',
           'aiAssisted',
@@ -140,7 +178,18 @@ service cloud.firestore {
           )
         )
         && request.resource.data.status == 'confirmed'
-        && request.resource.data.aiAssisted is bool;
+        && request.resource.data.aiAssisted is bool
+        && (
+          (
+            request.resource.data.source == 'manual'
+            && request.resource.data.receiptDetails == null
+          )
+          ||
+          (
+            request.resource.data.source == 'receipt'
+            && hasValidPersonalReceiptDetails()
+          )
+        );
     }
 
     function hasValidRecurringExpenseFields(uid) {
@@ -370,6 +419,7 @@ service cloud.firestore {
             'categoryId',
             'paymentMethod',
             'note',
+            'receiptDetails',
             'aiAssisted',
             'updatedAt'
           ])

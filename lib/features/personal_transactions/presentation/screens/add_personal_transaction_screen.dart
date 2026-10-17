@@ -12,6 +12,9 @@ import '../../domain/entities/personal_transaction.dart';
 import '../../../expense_categorisation/application/expense_category_controller.dart';
 import '../../../../app/router.dart';
 import '../../../receipt_processing/domain/entities/receipt_draft.dart';
+import '../../domain/entities/personal_receipt_details.dart';
+import '../../../receipt_processing/application/receipt_extraction_controller.dart';
+import '../../../receipt_processing/application/receipt_processing_controller.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -41,6 +44,7 @@ class _AddPersonalTransactionScreenState
   late String _categoryId;
   late bool _aiAssisted;
   late PersonalTransactionSource _source;
+  PersonalReceiptDetails? _receiptDetails;
 
   @override
   void initState() {
@@ -55,6 +59,7 @@ class _AddPersonalTransactionScreenState
 
     _aiAssisted = existingTransaction?.aiAssisted ?? false;
     _source = existingTransaction?.source ?? PersonalTransactionSource.manual;
+    _receiptDetails = existingTransaction?.receiptDetails;
 
     if (existingTransaction != null) {
       _amountController.text = existingTransaction.amount.majorUnits
@@ -80,6 +85,7 @@ class _AddPersonalTransactionScreenState
       _categoryId = PredefinedTransactionCategories.forType(type).first.id;
       _aiAssisted = false;
       _source = PersonalTransactionSource.manual;
+      _receiptDetails = null;
     });
 
     ref.read(expenseCategoryControllerProvider.notifier).clearSuggestion();
@@ -110,6 +116,8 @@ class _AddPersonalTransactionScreenState
   }
 
   String? _validateAmount(String? value) {
+    const maximumAmountMinor = 9999999999;
+
     final amountMinor = MoneyInputParser.parseToMinorUnits(value ?? '');
 
     if (amountMinor == null) {
@@ -118,6 +126,10 @@ class _AddPersonalTransactionScreenState
 
     if (amountMinor <= 0) {
       return 'The amount must be greater than zero.';
+    }
+
+    if (amountMinor > maximumAmountMinor) {
+      return 'The amount cannot exceed RM99,999,999.99.';
     }
 
     return null;
@@ -233,6 +245,9 @@ class _AddPersonalTransactionScreenState
   }
 
   Future<void> _openReceiptScanner() async {
+    ref.read(receiptProcessingControllerProvider.notifier).clearImage();
+    ref.read(receiptExtractionControllerProvider.notifier).clearDraft();
+
     final receipt = await context.push<ReceiptDraft>(AppRoutes.scanReceipt);
 
     if (receipt == null || !mounted) {
@@ -240,13 +255,29 @@ class _AddPersonalTransactionScreenState
     }
 
     setState(() {
-      // Fill the expense form with the user-confirmed receipt values.
+      // Fill the expense form with the user confirmed receipt values.
       _amountController.text = (receipt.totalMinor / 100).toStringAsFixed(2);
       _occurredAt = receipt.transactionDate ?? DateTime.now();
       _categoryId = receipt.categoryId;
       _aiAssisted = receipt.aiAssisted;
       _source = PersonalTransactionSource.receipt;
-
+      _receiptDetails = PersonalReceiptDetails(
+        merchantName: receipt.merchantName,
+        subtotalMinor: receipt.subtotalMinor,
+        taxMinor: receipt.taxMinor,
+        serviceChargeMinor: receipt.serviceChargeMinor,
+        items: receipt.lineItems
+            .map(
+              (item) => PersonalReceiptItem(
+                name: item.name,
+                quantity: item.quantity,
+                unitAmountMinor: item.unitAmountMinor,
+                subtotalMinor: item.subtotalMinor,
+                categoryId: item.categoryId,
+              ),
+            )
+            .toList(growable: false),
+      );
       if (_noteController.text.trim().isEmpty) {
         _noteController.text = receipt.merchantName;
       }
@@ -255,7 +286,7 @@ class _AddPersonalTransactionScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'The confirmed receipt details were added to the expense form.',
+          'Your confirmed receipt details were added to the expense form.',
         ),
       ),
     );
@@ -274,6 +305,26 @@ class _AddPersonalTransactionScreenState
       return;
     }
 
+    final receiptDetails = _receiptDetails;
+
+    if (receiptDetails != null) {
+      final receiptTotalMinor =
+          receiptDetails.subtotalMinor +
+          receiptDetails.taxMinor +
+          receiptDetails.serviceChargeMinor;
+
+      if (amountMinor != receiptTotalMinor) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'The expense amount must match the confirmed receipt total.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     final existingTransaction = widget.transaction;
 
     final succeeded = existingTransaction == null
@@ -286,6 +337,7 @@ class _AddPersonalTransactionScreenState
                 categoryId: _categoryId,
                 paymentMethod: _paymentMethod,
                 source: _source,
+                receiptDetails: _receiptDetails,
                 aiAssisted:
                     _type == PersonalTransactionType.expense && _aiAssisted,
                 note: _noteController.text,
@@ -379,14 +431,22 @@ class _AddPersonalTransactionScreenState
                 OutlinedButton.icon(
                   onPressed: isSaving ? null : _openReceiptScanner,
                   icon: const Icon(Icons.document_scanner_outlined),
-                  label: const Text('Scan receipt'),
+                  label: Text(
+                    _receiptDetails == null
+                        ? 'Scan receipt'
+                        : 'Replace receipt',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'DuitWise will return the confirmed receipt details '
+                  'The confirmed receipt details were added'
                   'to this expense form.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 20),
+              ],
+              if (_receiptDetails != null) ...[
+                _AttachedReceiptPreview(details: _receiptDetails!),
                 const SizedBox(height: 20),
               ],
               TextFormField(
@@ -543,6 +603,95 @@ class _AddPersonalTransactionScreenState
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AttachedReceiptPreview extends StatelessWidget {
+  const _AttachedReceiptPreview({required this.details});
+
+  final PersonalReceiptDetails details;
+
+  String _formatMoney(int amountMinor) {
+    return 'RM ${(amountMinor / 100).toStringAsFixed(2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totalMinor =
+        details.subtotalMinor + details.taxMinor + details.serviceChargeMinor;
+
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: const Text('Receipt attached'),
+        subtitle: Text(
+          '${details.merchantName} • ${details.items.length} items',
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          ...details.items.map(
+            (item) => ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(item.name),
+              subtitle: Text(
+                '${item.quantity} x '
+                '${_formatMoney(item.unitAmountMinor)}',
+              ),
+              trailing: Text(_formatMoney(item.subtotalMinor)),
+            ),
+          ),
+          const Divider(),
+          _ReceiptPreviewAmountRow(
+            label: 'Subtotal',
+            value: _formatMoney(details.subtotalMinor),
+          ),
+          _ReceiptPreviewAmountRow(
+            label: 'Tax',
+            value: _formatMoney(details.taxMinor),
+          ),
+          _ReceiptPreviewAmountRow(
+            label: 'Service charge',
+            value: _formatMoney(details.serviceChargeMinor),
+          ),
+          const Divider(),
+          _ReceiptPreviewAmountRow(
+            label: 'Total',
+            value: _formatMoney(totalMinor),
+            emphasised: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptPreviewAmountRow extends StatelessWidget {
+  const _ReceiptPreviewAmountRow({
+    required this.label,
+    required this.value,
+    this.emphasised = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasised;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = emphasised
+        ? Theme.of(context).textTheme.titleMedium
+        : Theme.of(context).textTheme.bodyMedium;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
+        ],
       ),
     );
   }
