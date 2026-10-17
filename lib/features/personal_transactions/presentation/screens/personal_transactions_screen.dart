@@ -142,11 +142,19 @@ class _TransactionCard extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: Text(
-          '$sign${transaction.amount.formatted}',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: colour,
-            fontWeight: FontWeight.bold,
+        trailing: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 130),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              '$sign${transaction.amount.formatted}',
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colour,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ),
       ),
