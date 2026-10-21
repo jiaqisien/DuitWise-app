@@ -8,6 +8,7 @@ import '../../../personal_transactions/presentation/icons/transaction_category_i
 import '../../application/recurring_expense_providers.dart';
 import '../../domain/entities/recurring_expense.dart';
 import '../extensions/recurring_frequency_display.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class RecurringExpensesScreen extends ConsumerWidget {
   const RecurringExpensesScreen({super.key});
@@ -106,8 +107,9 @@ class _RecurringExpenseCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(
-              recurringExpense.amount.formatted,
+            ResponsiveAmountText(
+              amount: recurringExpense.amount.formatted,
+              maximumWidth: 95,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),

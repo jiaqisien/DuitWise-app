@@ -15,6 +15,8 @@ import '../../../receipt_processing/domain/entities/receipt_draft.dart';
 import '../../domain/entities/personal_receipt_details.dart';
 import '../../../receipt_processing/application/receipt_extraction_controller.dart';
 import '../../../receipt_processing/application/receipt_processing_controller.dart';
+import '../../../../core/domain/constants/money_limits.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -116,8 +118,6 @@ class _AddPersonalTransactionScreenState
   }
 
   String? _validateAmount(String? value) {
-    const maximumAmountMinor = 9999999999;
-
     final amountMinor = MoneyInputParser.parseToMinorUnits(value ?? '');
 
     if (amountMinor == null) {
@@ -128,8 +128,8 @@ class _AddPersonalTransactionScreenState
       return 'The amount must be greater than zero.';
     }
 
-    if (amountMinor > maximumAmountMinor) {
-      return 'The amount cannot exceed RM99,999,999.99.';
+    if (amountMinor > MoneyLimits.maximumMinorUnits) {
+      return 'The amount cannot exceed ${MoneyLimits.maximumFormatted}.';
     }
 
     return null;
@@ -437,12 +437,6 @@ class _AddPersonalTransactionScreenState
                         : 'Replace receipt',
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'The confirmed receipt details were added'
-                  'to this expense form.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
                 const SizedBox(height: 20),
               ],
               if (_receiptDetails != null) ...[
@@ -640,7 +634,10 @@ class _AttachedReceiptPreview extends StatelessWidget {
                 '${item.quantity} x '
                 '${_formatMoney(item.unitAmountMinor)}',
               ),
-              trailing: Text(_formatMoney(item.subtotalMinor)),
+              trailing: ResponsiveAmountText(
+                amount: _formatMoney(item.subtotalMinor),
+                maximumWidth: 110,
+              ),
             ),
           ),
           const Divider(),
@@ -690,7 +687,7 @@ class _ReceiptPreviewAmountRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          Text(value, style: style),
+          ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
         ],
       ),
     );

@@ -8,6 +8,7 @@ import '../../domain/entities/personal_transaction.dart';
 import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
 import '../icons/transaction_category_icons.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class PersonalTransactionsScreen extends ConsumerWidget {
   const PersonalTransactionsScreen({super.key});
@@ -142,19 +143,12 @@ class _TransactionCard extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 130),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              '$sign${transaction.amount.formatted}',
-              maxLines: 1,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colour,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+        trailing: ResponsiveAmountText(
+          amount: '$sign${transaction.amount.formatted}',
+          maximumWidth: 130,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: colour,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),

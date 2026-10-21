@@ -10,6 +10,7 @@ import '../../../../app/router.dart';
 import '../../../../core/domain/value_objects/money.dart';
 import '../../application/budget_usage_provider.dart';
 import '../../domain/entities/budget_enums.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
@@ -168,14 +169,22 @@ class _BudgetCard extends ConsumerWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              '$spent spent',
+                            child: ResponsiveAmountText(
+                              amount: '$spent spent',
+                              maximumWidth: 140,
+                              alignment: Alignment.centerLeft,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
-                          Text('of ${budget.limit.formatted}'),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ResponsiveAmountText(
+                              amount: 'of ${budget.limit.formatted}',
+                              maximumWidth: 140,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),

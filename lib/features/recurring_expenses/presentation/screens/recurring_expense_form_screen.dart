@@ -10,6 +10,7 @@ import '../../application/recurring_expense_controller.dart';
 import '../../domain/entities/recurring_expense.dart';
 import '../../domain/entities/recurring_expense_enums.dart';
 import '../extensions/recurring_frequency_display.dart';
+import '../../../../core/domain/constants/money_limits.dart';
 
 class RecurringExpenseFormScreen extends ConsumerStatefulWidget {
   const RecurringExpenseFormScreen({this.recurringExpense, super.key});
@@ -140,6 +141,10 @@ class _RecurringExpenseFormScreenState
 
     if (amountMinor <= 0) {
       return 'The amount must be greater than zero.';
+    }
+
+    if (amountMinor > MoneyLimits.maximumMinorUnits) {
+      return 'The amount cannot exceed ${MoneyLimits.maximumFormatted}.';
     }
 
     return null;

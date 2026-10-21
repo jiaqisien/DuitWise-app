@@ -6,6 +6,7 @@ import '../../../personal_transactions/domain/entities/transaction_category.dart
 import '../../application/personal_report_providers.dart';
 import '../../domain/entities/personal_financial_report.dart';
 import '../../domain/entities/personal_report_period.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class PersonalFinancialReportScreen extends ConsumerWidget {
   const PersonalFinancialReportScreen({super.key});
@@ -154,8 +155,9 @@ class PersonalFinancialReportScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            Text(
-                              _formatMoney(entry.value),
+                            ResponsiveAmountText(
+                              amount: _formatMoney(entry.value),
+                              maximumWidth: 140,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -201,8 +203,9 @@ class PersonalFinancialReportScreen extends ConsumerWidget {
                                 '${month.year}',
                               ),
                             ),
-                            Text(
-                              _formatMoney(month.amountMinor),
+                            ResponsiveAmountText(
+                              amount: _formatMoney(month.amountMinor),
+                              maximumWidth: 140,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -249,13 +252,13 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(title),
             const SizedBox(height: 4),
-            FittedBox(
-              child: Text(
-                value,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: colour,
-                  fontWeight: FontWeight.bold,
-                ),
+            ResponsiveAmountText(
+              amount: value,
+              maximumWidth: 140,
+              alignment: Alignment.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: colour,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],

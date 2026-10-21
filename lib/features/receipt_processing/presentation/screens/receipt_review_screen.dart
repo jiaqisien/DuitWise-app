@@ -8,6 +8,8 @@ import '../../domain/entities/receipt_draft.dart';
 import '../../domain/entities/receipt_line_item.dart';
 import '../../domain/services/receipt_draft_validator.dart';
 import '../widgets/receipt_line_item_dialog.dart';
+import '../../../../core/domain/constants/money_limits.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class ReceiptReviewScreen extends StatefulWidget {
   const ReceiptReviewScreen({required this.draft, super.key});
@@ -100,6 +102,10 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
 
     if (amountMinor == null || amountMinor < 0) {
       return 'Enter a valid amount.';
+    }
+
+    if (amountMinor > MoneyLimits.maximumMinorUnits) {
+      return 'The amount cannot exceed ${MoneyLimits.maximumFormatted}.';
     }
 
     return null;
@@ -336,7 +342,10 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(_formatMoney(item.subtotalMinor)),
+                          ResponsiveAmountText(
+                            amount: _formatMoney(item.subtotalMinor),
+                            maximumWidth: 100,
+                          ),
                           IconButton(
                             onPressed: () => _editItem(index),
                             tooltip: 'Edit item',
@@ -455,7 +464,7 @@ class _AmountRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: Text(label, style: style)),
-        Text(value, style: style),
+        ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
       ],
     );
   }

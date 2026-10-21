@@ -10,6 +10,7 @@ import '../../domain/entities/transaction_category.dart';
 import '../extensions/personal_transaction_display_extensions.dart';
 import '../icons/transaction_category_icons.dart';
 import '../../domain/entities/personal_receipt_details.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class PersonalTransactionDetailsScreen extends ConsumerWidget {
   const PersonalTransactionDetailsScreen({
@@ -123,8 +124,10 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    transaction.amount.formatted,
+                  ResponsiveAmountText(
+                    amount: transaction.amount.formatted,
+                    maximumWidth: 280,
+                    alignment: Alignment.center,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       color: colour,
                       fontWeight: FontWeight.bold,
@@ -227,7 +230,10 @@ class _ReceiptBreakdownCard extends StatelessWidget {
                 '${PredefinedTransactionCategories.nameFor(item.categoryId)}',
               ),
               isThreeLine: true,
-              trailing: Text(_formatMoney(item.subtotalMinor)),
+              trailing: ResponsiveAmountText(
+                amount: _formatMoney(item.subtotalMinor),
+                maximumWidth: 110,
+              ),
             ),
           ),
           const Divider(),
@@ -277,7 +283,7 @@ class _ReceiptAmountRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          Text(value, style: style),
+          ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
         ],
       ),
     );

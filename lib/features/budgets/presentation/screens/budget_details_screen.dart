@@ -10,6 +10,7 @@ import '../../application/budget_controller.dart';
 import '../../../../core/domain/value_objects/money.dart';
 import '../../application/budget_usage_provider.dart';
 import '../../domain/entities/budget_enums.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class BudgetDetailsScreen extends ConsumerWidget {
   const BudgetDetailsScreen({required this.budget, super.key});
@@ -170,8 +171,10 @@ class BudgetDetailsScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    budget.limit.formatted,
+                  ResponsiveAmountText(
+                    amount: budget.limit.formatted,
+                    maximumWidth: 280,
+                    alignment: Alignment.center,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -364,8 +367,10 @@ class _UsageValue extends StatelessWidget {
       children: [
         Text(label, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 4),
-        Text(
-          value,
+        ResponsiveAmountText(
+          amount: value,
+          maximumWidth: 140,
+          alignment: Alignment.centerLeft,
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/presentation/formatters/money_input_parser.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../domain/entities/receipt_line_item.dart';
+import '../../../../core/domain/constants/money_limits.dart';
 
 class ReceiptLineItemDialog extends StatefulWidget {
   const ReceiptLineItemDialog({this.initialItem, super.key});
@@ -77,6 +78,20 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
 
     if (amountMinor == null || amountMinor < 0) {
       return 'Enter a valid unit amount.';
+    }
+
+    if (amountMinor > MoneyLimits.maximumMinorUnits) {
+      return 'The unit amount cannot exceed ${MoneyLimits.maximumFormatted}.';
+    }
+
+    final quantity = int.tryParse(_quantityController.text);
+
+    if (quantity != null && quantity > 0) {
+      final subtotalMinor = amountMinor * quantity;
+
+      if (subtotalMinor > MoneyLimits.maximumMinorUnits) {
+        return 'The item subtotal cannot exceed ${MoneyLimits.maximumFormatted}.';
+      }
     }
 
     return null;

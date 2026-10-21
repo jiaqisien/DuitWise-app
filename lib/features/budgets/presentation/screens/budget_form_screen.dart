@@ -9,6 +9,7 @@ import '../../domain/entities/budget.dart';
 import '../../domain/entities/budget_enums.dart';
 import '../../domain/services/budget_period_calculator.dart';
 import '../extensions/budget_display_extensions.dart';
+import '../../../../core/domain/constants/money_limits.dart';
 
 class BudgetFormScreen extends ConsumerStatefulWidget {
   const BudgetFormScreen({this.budget, super.key});
@@ -158,6 +159,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
 
     if (limitMinor <= 0) {
       return 'The budget limit must be greater than zero.';
+    }
+
+    if (limitMinor > MoneyLimits.maximumMinorUnits) {
+      return 'The budget limit cannot exceed ${MoneyLimits.maximumFormatted}.';
     }
 
     return null;

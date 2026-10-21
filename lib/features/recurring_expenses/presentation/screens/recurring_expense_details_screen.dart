@@ -9,6 +9,7 @@ import '../../domain/entities/recurring_expense.dart';
 import '../extensions/recurring_frequency_display.dart';
 import '../../../../app/router.dart';
 import '../../application/recurring_expense_controller.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class RecurringExpenseDetailsScreen extends ConsumerWidget {
   const RecurringExpenseDetailsScreen({
@@ -172,8 +173,10 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    recurringExpense.amount.formatted,
+                  ResponsiveAmountText(
+                    amount: recurringExpense.amount.formatted,
+                    maximumWidth: 280,
+                    alignment: Alignment.center,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),

@@ -1,6 +1,7 @@
 import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../entities/receipt_draft.dart';
+import '../../../../core/domain/constants/money_limits.dart';
 
 abstract final class ReceiptDraftValidator {
   static List<String> validate(ReceiptDraft draft) {
@@ -36,6 +37,12 @@ abstract final class ReceiptDraftValidator {
       errors.add('The receipt total must be greater than zero.');
     }
 
+    if (draft.totalMinor > MoneyLimits.maximumMinorUnits) {
+      errors.add(
+        'The receipt total cannot exceed ${MoneyLimits.maximumFormatted}.',
+      );
+    }
+
     if (draft.lineItems.isEmpty) {
       errors.add('At least one receipt item is required.');
     }
@@ -60,6 +67,11 @@ abstract final class ReceiptDraftValidator {
 
       if (item.unitAmountMinor < 0 || item.subtotalMinor < 0) {
         errors.add('${item.name} contains an invalid amount.');
+      }
+
+      if (item.unitAmountMinor > MoneyLimits.maximumMinorUnits ||
+          item.subtotalMinor > MoneyLimits.maximumMinorUnits) {
+        errors.add('${item.name} exceeds the maximum supported amount.');
       }
 
       final expectedItemSubtotal = item.unitAmountMinor * item.quantity;
