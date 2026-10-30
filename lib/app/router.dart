@@ -92,7 +92,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const MainNavigationScreen(),
+        builder: (context, state) {
+          final requestedTab = state.uri.queryParameters['tab'];
+
+          return MainNavigationScreen(
+            initialIndex: requestedTab == 'notifications' ? 2 : 0,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.personalTransactions,

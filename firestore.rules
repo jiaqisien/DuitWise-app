@@ -373,6 +373,23 @@ service cloud.firestore {
         );
     }
 
+    function hasValidDeviceTokenFields(uid) {
+      return request.resource.data.keys().hasOnly([
+          'ownerId',
+          'fcmToken',
+          'platform',
+          'enabled',
+          'updatedAt'
+        ])
+        && request.resource.data.ownerId == uid
+        && request.resource.data.fcmToken is string
+        && request.resource.data.fcmToken.size() > 0
+        && request.resource.data.fcmToken.size() <= 4096
+        && request.resource.data.platform in ['android', 'web']
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
         && hasValidUserProfileFields(uid);
@@ -393,6 +410,25 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if false;
+
+      match /deviceTokens/{deviceId} {
+        allow read: if isDocumentOwner(uid);
+
+        allow create: if isDocumentOwner(uid)
+          && hasValidDeviceTokenFields(uid);
+
+        allow update: if isDocumentOwner(uid)
+          && resource.data.ownerId == uid
+          && hasValidDeviceTokenFields(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fcmToken',
+            'platform',
+            'enabled',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
 
       match /personalTransactions/{transactionId} {
         allow read: if isDocumentOwner(uid);
