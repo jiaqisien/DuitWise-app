@@ -4,12 +4,17 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../application/authentication_controller.dart';
+import 'widgets/auth_form_field.dart';
+import 'widgets/auth_page_layout.dart';
+import 'widgets/auth_primary_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() {
+    return _LoginScreenState();
+  }
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
@@ -83,104 +88,77 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authenticationState = ref.watch(authenticationControllerProvider);
+
     final isLoading = authenticationState.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('DuitWise')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 48),
-                    Text(
-                      'Welcome back',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Sign in to manage your finances.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: 32),
-                    TextFormField(
-                      controller: _emailController,
-                      enabled: !isLoading,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autocorrect: false,
-                      validator: _validateEmail,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      enabled: !isLoading,
-                      obscureText: _hidePassword,
-                      textInputAction: TextInputAction.done,
-                      validator: _validatePassword,
-                      onFieldSubmitted: (_) {
-                        if (!isLoading) {
-                          _submitLogin();
-                        }
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _hidePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          onPressed: isLoading
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _hidePassword = !_hidePassword;
-                                  });
-                                },
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: isLoading ? null : _submitLogin,
-                      child: isLoading
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Sign In'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: isLoading
-                          ? null
-                          : () => context.go(AppRoutes.register),
-                      child: const Text('Create an account'),
-                    ),
-                  ],
-                ),
-              ),
+    return AuthPageLayout(
+      formKey: _formKey,
+      title: 'Welcome Back',
+      titleFontSize: 27,
+      curveHeight: 7,
+      rotationAmount: 0.08,
+      characterSpacing: 0.4,
+      mascotAsset: 'assets/images/duitwise_mascot.png',
+      topSpacing: 48,
+      children: [
+        AuthFormField(
+          controller: _emailController,
+          hintText: 'Email',
+          prefixIcon: Icons.email_outlined,
+          enabled: !isLoading,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          validator: _validateEmail,
+        ),
+        const SizedBox(height: 26),
+        AuthFormField(
+          controller: _passwordController,
+          hintText: 'Password',
+          prefixIcon: Icons.lock_outline,
+          enabled: !isLoading,
+          obscureText: _hidePassword,
+          textInputAction: TextInputAction.done,
+          validator: _validatePassword,
+          onFieldSubmitted: (_) {
+            if (!isLoading) {
+              _submitLogin();
+            }
+          },
+          suffixIcon: IconButton(
+            tooltip: _hidePassword ? 'Show password' : 'Hide password',
+            onPressed: isLoading
+                ? null
+                : () {
+                    setState(() {
+                      _hidePassword = !_hidePassword;
+                    });
+                  },
+            icon: Icon(
+              _hidePassword
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 40),
+        AuthPrimaryButton(
+          label: 'Sign In',
+          isLoading: isLoading,
+          height: 37,
+          progressSize: 18,
+          onPressed: _submitLogin,
+        ),
+        const SizedBox(height: 18),
+        AuthNavigationLink(
+          text: 'Create an account',
+          onPressed: isLoading
+              ? null
+              : () {
+                  context.go(AppRoutes.register);
+                },
+        ),
+      ],
     );
   }
 }
