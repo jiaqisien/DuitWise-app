@@ -18,7 +18,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.bySemanticsLabel('Welcome Back'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
     expect(find.text('Create an account'), findsOneWidget);
   });
