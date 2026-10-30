@@ -17,6 +17,12 @@ import '../../../receipt_processing/application/receipt_extraction_controller.da
 import '../../../receipt_processing/application/receipt_processing_controller.dart';
 import '../../../../core/domain/constants/money_limits.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/receipt_form_panel.dart';
+import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
+import '../../../../core/presentation/widgets/app_date_form_field.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -255,7 +261,6 @@ class _AddPersonalTransactionScreenState
     }
 
     setState(() {
-      // Fill the expense form with the user confirmed receipt values.
       _amountController.text = (receipt.totalMinor / 100).toStringAsFixed(2);
       _occurredAt = receipt.transactionDate ?? DateTime.now();
       _categoryId = receipt.categoryId;
@@ -390,211 +395,309 @@ class _AddPersonalTransactionScreenState
     final isSuggesting = suggestionState.isLoading;
     final categories = PredefinedTransactionCategories.forType(_type);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? 'Edit transaction' : 'Add transaction'),
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text(
+    return AppPageScaffold(
+      title: _isEditing ? 'Edit transaction' : 'Add transaction',
+      onBack: () => context.pop(),
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
                 'Transaction type',
-                style: Theme.of(context).textTheme.titleMedium,
+                style: TextStyle(
+                  color: AppColours.ink,
+                  fontSize: 25,
+                  letterSpacing: 1,
+                ),
               ),
-              const SizedBox(height: 8),
-              SegmentedButton<PersonalTransactionType>(
-                segments: PersonalTransactionType.values
-                    .map(
-                      (type) => ButtonSegment(
-                        value: type,
-                        label: Text(type.label),
-                        icon: Icon(
-                          type == PersonalTransactionType.income
-                              ? Icons.arrow_downward
-                              : Icons.arrow_upward,
-                        ),
+            ),
+            const SizedBox(height: 15),
+            ReceiptFormPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColours.white,
+                      border: Border.all(color: AppColours.ink, width: 1),
+                      borderRadius: BorderRadius.circular(19),
+                      boxShadow: const [AppStyles.gentleShadow],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _TransactionTypeOption(
+                              label: 'Income',
+                              selected: _type == PersonalTransactionType.income,
+                              onTap: isSaving
+                                  ? null
+                                  : () {
+                                      _changeTransactionType(
+                                        PersonalTransactionType.income,
+                                      );
+                                    },
+                            ),
+                          ),
+                          Container(width: 1, color: AppColours.ink),
+                          Expanded(
+                            child: _TransactionTypeOption(
+                              label: 'Expense',
+                              selected:
+                                  _type == PersonalTransactionType.expense,
+                              onTap: isSaving
+                                  ? null
+                                  : () {
+                                      _changeTransactionType(
+                                        PersonalTransactionType.expense,
+                                      );
+                                    },
+                            ),
+                          ),
+                        ],
                       ),
-                    )
-                    .toList(),
-                selected: {_type},
-                onSelectionChanged: isSaving
-                    ? null
-                    : (selection) {
-                        _changeTransactionType(selection.first);
-                      },
-              ),
-              const SizedBox(height: 20),
-              if (_type == PersonalTransactionType.expense && !_isEditing) ...[
-                OutlinedButton.icon(
-                  onPressed: isSaving ? null : _openReceiptScanner,
-                  icon: const Icon(Icons.document_scanner_outlined),
-                  label: Text(
-                    _receiptDetails == null
-                        ? 'Scan receipt'
-                        : 'Replace receipt',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-              ],
-              if (_receiptDetails != null) ...[
-                _AttachedReceiptPreview(details: _receiptDetails!),
-                const SizedBox(height: 20),
-              ],
-              TextFormField(
-                controller: _amountController,
-                enabled: !isSaving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Amount',
-                  prefixText: 'RM ',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateAmount,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                key: ValueKey(_type),
-                initialValue: _categoryId,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  border: OutlineInputBorder(),
-                ),
-                items: categories
-                    .map(
-                      (category) => DropdownMenuItem(
-                        value: category.id,
-                        child: Text(category.name),
+                  const SizedBox(height: 36),
+                  if (_type == PersonalTransactionType.expense &&
+                      !_isEditing) ...[
+                    OutlinedButton.icon(
+                      onPressed: isSaving ? null : _openReceiptScanner,
+                      style: AppStyles.successActionButton,
+                      icon: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 17,
                       ),
-                    )
-                    .toList(),
-                onChanged: isSaving
-                    ? null
-                    : (categoryId) {
-                        if (categoryId != null) {
-                          setState(() {
-                            _categoryId = categoryId;
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<PaymentMethod>(
-                initialValue: _paymentMethod,
-                decoration: const InputDecoration(
-                  labelText: 'Payment method',
-                  border: OutlineInputBorder(),
-                ),
-                items: PaymentMethod.values
-                    .map(
-                      (method) => DropdownMenuItem(
-                        value: method,
-                        child: Text(method.label),
+                      label: Text(
+                        _receiptDetails == null
+                            ? 'Scan receipt'
+                            : 'Replace receipt',
                       ),
-                    )
-                    .toList(),
-                onChanged: isSaving
-                    ? null
-                    : (method) {
-                        if (method != null) {
-                          setState(() {
-                            _paymentMethod = method;
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                shape: RoundedRectangleBorder(
-                  side: Divider.createBorderSide(context),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                title: const Text('Transaction date'),
-                subtitle: Text(_formatDate(_occurredAt)),
-                trailing: const Icon(Icons.calendar_today_outlined),
-                onTap: isSaving ? null : _selectDate,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _noteController,
-                enabled: !isSaving,
-                maxLength: 200,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_type == PersonalTransactionType.expense) ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: isSaving || isSuggesting
-                      ? null
-                      : _requestCategorySuggestion,
-                  icon: isSuggesting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.auto_awesome_outlined),
-                  label: Text(
-                    isSuggesting
-                        ? 'Getting suggestion...'
-                        : 'Suggest category with AI',
-                  ),
-                ),
-                if (_aiAssisted) ...[
-                  const SizedBox(height: 8),
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline,
-                        size: 18,
-                        color: Colors.green,
+                    ),
+                    const SizedBox(height: 30),
+                  ],
+                  if (_receiptDetails != null) ...[
+                    _AttachedReceiptPreview(details: _receiptDetails!),
+                    const SizedBox(height: 20),
+                  ],
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _amountController,
+                      enabled: !isSaving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'AI suggestion applied. '
-                          'You can still change the category.',
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
                         ),
+                      ],
+                      style: const TextStyle(
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Amount',
+                        prefixText: 'RM ',
+                      ),
+                      validator: _validateAmount,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey(_type),
+                      initialValue: _categoryId,
+                      isExpanded: true,
+                      menuMaxHeight: 230,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Category',
+                      ),
+                      items: categories
+                          .map(
+                            (category) => DropdownMenuItem(
+                              value: category.id,
+                              child: Text(category.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isSaving
+                          ? null
+                          : (categoryId) {
+                              if (categoryId != null) {
+                                setState(() {
+                                  _categoryId = categoryId;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<PaymentMethod>(
+                      initialValue: _paymentMethod,
+                      isExpanded: true,
+                      menuMaxHeight: 230,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Payment method',
+                      ),
+                      items: PaymentMethod.values
+                          .map(
+                            (method) => DropdownMenuItem(
+                              value: method,
+                              child: Text(method.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isSaving
+                          ? null
+                          : (method) {
+                              if (method != null) {
+                                setState(() {
+                                  _paymentMethod = method;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppDateFormField(
+                    title: 'Transaction date',
+                    value: _formatDate(_occurredAt),
+                    onTap: isSaving ? null : _selectDate,
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _noteController,
+                      enabled: !isSaving,
+                      maxLength: 200,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Notes (optional)',
+                      ),
+                    ),
+                  ),
+                  if (_type == PersonalTransactionType.expense) ...[
+                    const SizedBox(height: 40),
+                    OutlinedButton.icon(
+                      onPressed: isSaving || isSuggesting
+                          ? null
+                          : _requestCategorySuggestion,
+                      style: AppStyles.neutralActionButton,
+                      icon: isSuggesting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.auto_awesome_outlined, size: 17),
+                      label: Text(
+                        isSuggesting
+                            ? 'Getting suggestion...'
+                            : 'Suggest category with AI',
+                      ),
+                    ),
+                    if (_aiAssisted) ...[
+                      const SizedBox(height: 8),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            size: 18,
+                            color: AppColours.activeGreen,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'AI suggestion applied. '
+                              'You can still change the category.',
+                            ),
+                          ),
+                        ],
                       ),
                     ],
+                  ],
+                  SizedBox(
+                    height: _type == PersonalTransactionType.expense ? 17 : 40,
                   ),
+                  FilledButton.icon(
+                    onPressed: isSaving ? null : _saveTransaction,
+                    style: AppStyles.primaryActionButton,
+                    icon: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined),
+                    label: Text(
+                      isSaving
+                          ? 'Saving...'
+                          : _isEditing
+                          ? 'Update transaction'
+                          : 'Save transaction',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                 ],
-              ],
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: isSaving ? null : _saveTransaction,
-                icon: isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(
-                  isSaving
-                      ? 'Saving...'
-                      : _isEditing
-                      ? 'Update transaction'
-                      : 'Save transaction',
-                ),
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TransactionTypeOption extends StatelessWidget {
+  const _TransactionTypeOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColours.signInYellow : AppColours.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: onTap == null ? AppColours.mutedText : AppColours.ink,
+              fontSize: 15,
+              letterSpacing: 0.75,
+            ),
           ),
         ),
       ),

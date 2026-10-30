@@ -11,6 +11,10 @@ import '../../../../core/domain/value_objects/money.dart';
 import '../../application/budget_usage_provider.dart';
 import '../../domain/entities/budget_enums.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/app_detail_row.dart';
 
 class BudgetDetailsScreen extends ConsumerWidget {
   const BudgetDetailsScreen({required this.budget, super.key});
@@ -22,14 +26,6 @@ class BudgetDetailsScreen extends ConsumerWidget {
     final month = date.month.toString().padLeft(2, '0');
 
     return '$day/$month/${date.year}';
-  }
-
-  Color _statusColour(BuildContext context, BudgetUsageStatus status) {
-    return switch (status) {
-      BudgetUsageStatus.belowThreshold => Colors.green,
-      BudgetUsageStatus.thresholdReached => Colors.orange,
-      BudgetUsageStatus.exceeded => Theme.of(context).colorScheme.error,
-    };
   }
 
   Future<void> _editBudget(BuildContext context) async {
@@ -140,177 +136,29 @@ class BudgetDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controllerState = ref.watch(budgetControllerProvider);
     final isChangingStatus = controllerState.isLoading;
-    final usage = ref.watch(budgetUsageProvider(budget));
     final categoryName = budget.categoryId == null
         ? 'All expenses'
         : PredefinedTransactionCategories.nameFor(budget.categoryId!);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Budget details')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+    return AppPageScaffold(
+      title: 'Budget details',
+      onBack: () => context.pop(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(33, 30, 20, 40),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    child: Icon(
-                      budget.categoryId == null
-                          ? Icons.account_balance_wallet_outlined
-                          : Icons.category_outlined,
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    budget.name,
-                    style: Theme.of(context).textTheme.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  ResponsiveAmountText(
-                    amount: budget.limit.formatted,
-                    maximumWidth: 280,
-                    alignment: Alignment.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Chip(
-                    avatar: Icon(
-                      budget.active
-                          ? Icons.check_circle_outline
-                          : Icons.pause_circle_outline,
-                    ),
-                    label: Text(budget.active ? 'Active' : 'Paused'),
-                  ),
-                ],
-              ),
-            ),
+          _BudgetSummaryCard(budget: budget),
+          const SizedBox(height: 14),
+          _BudgetInformationCard(
+            budget: budget,
+            categoryName: categoryName,
+            formattedStartDate: _formatDate(budget.startAt),
+            formattedEndDate: _formatDate(budget.endAt),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: usage.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stackTrace) => const Text(
-                  'Unable to calculate budget usage.',
-                  textAlign: TextAlign.center,
-                ),
-                data: (result) {
-                  final spent = Money(minorUnits: result.spentMinor).formatted;
-
-                  final remainingAmount = Money(
-                    minorUnits: result.remainingMinor.abs(),
-                  ).formatted;
-
-                  final progress = (result.usagePercentage / 100).clamp(
-                    0.0,
-                    1.0,
-                  );
-
-                  final statusColour = _statusColour(context, result.status);
-
-                  final remainingLabel = result.remainingMinor >= 0
-                      ? 'Remaining'
-                      : 'Over budget by';
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Budget usage',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _UsageValue(label: 'Spent', value: spent),
-                          ),
-                          Expanded(
-                            child: _UsageValue(
-                              label: remainingLabel,
-                              value: remainingAmount,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 8,
-                        color: statusColour,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              result.status.label,
-                              style: TextStyle(
-                                color: statusColour,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${result.usagePercentage.toStringAsFixed(1)}%',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-          Card(
-            child: Column(
-              children: [
-                _DetailTile(
-                  icon: Icons.category_outlined,
-                  label: 'Budget category',
-                  value: categoryName,
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.calendar_view_month_outlined,
-                  label: 'Budget period',
-                  value: budget.periodType.label,
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.date_range_outlined,
-                  label: 'Start date',
-                  value: _formatDate(budget.startAt),
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.event_available_outlined,
-                  label: 'End date',
-                  value: _formatDate(budget.endAt),
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.notifications_outlined,
-                  label: 'Alert threshold',
-                  value: '${budget.alertThresholdPercentage}%',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 34),
           FilledButton.icon(
             onPressed: isChangingStatus ? null : () => _editBudget(context),
-            icon: const Icon(Icons.edit_outlined),
+            style: AppStyles.primaryActionButton,
+            icon: const Icon(Icons.edit_outlined, size: 17),
             label: const Text('Edit budget'),
           ),
           const SizedBox(height: 12),
@@ -318,6 +166,7 @@ class BudgetDetailsScreen extends ConsumerWidget {
             onPressed: isChangingStatus
                 ? null
                 : () => _changeActiveStatus(context, ref),
+            style: AppStyles.neutralActionButton,
             icon: isChangingStatus
                 ? const SizedBox(
                     width: 18,
@@ -342,9 +191,7 @@ class BudgetDetailsScreen extends ConsumerWidget {
             onPressed: isChangingStatus
                 ? null
                 : () => _deleteBudget(context, ref),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
+            style: AppStyles.destructiveActionButton,
             icon: const Icon(Icons.delete_outline),
             label: const Text('Delete budget'),
           ),
@@ -354,49 +201,394 @@ class BudgetDetailsScreen extends ConsumerWidget {
   }
 }
 
-class _UsageValue extends StatelessWidget {
-  const _UsageValue({required this.label, required this.value});
+class _BudgetSummaryCard extends StatelessWidget {
+  const _BudgetSummaryCard({required this.budget});
 
-  final String label;
-  final String value;
+  final Budget budget;
 
   @override
   Widget build(BuildContext context) {
+    final statusColour = budget.active
+        ? AppColours.activeGreen
+        : AppColours.ink;
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 142),
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: AppColours.paleYellow,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                budget.categoryId == null
+                    ? Icons.account_balance_wallet_outlined
+                    : Icons.category_outlined,
+                color: AppColours.ink,
+                size: 19,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              budget.name,
+              softWrap: true,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 25,
+                height: 1,
+                letterSpacing: 0.7,
+              ),
+            ),
+            const SizedBox(height: 5),
+            ResponsiveAmountText(
+              amount: budget.limit.formatted,
+              maximumWidth: 280,
+              alignment: Alignment.center,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 20,
+                height: 1,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColours.white,
+                border: Border.all(color: statusColour, width: 1),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    budget.active ? Icons.check : Icons.pause_outlined,
+                    color: statusColour,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    budget.active ? 'Active' : 'Paused',
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: statusColour,
+                      fontSize: 18,
+                      height: 1,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetInformationCard extends ConsumerWidget {
+  const _BudgetInformationCard({
+    required this.budget,
+    required this.categoryName,
+    required this.formattedStartDate,
+    required this.formattedEndDate,
+  });
+
+  final Budget budget;
+  final String categoryName;
+  final String formattedStartDate;
+  final String formattedEndDate;
+
+  Color _statusColour(BudgetUsageStatus status) {
+    return switch (status) {
+      BudgetUsageStatus.belowThreshold => AppColours.healthyGreen,
+      BudgetUsageStatus.thresholdReached => AppColours.signInYellow,
+      BudgetUsageStatus.exceeded => AppColours.coral,
+    };
+  }
+
+  IconData _statusIcon(BudgetUsageStatus status) {
+    return switch (status) {
+      BudgetUsageStatus.belowThreshold => Icons.check,
+      BudgetUsageStatus.thresholdReached => Icons.warning_amber_rounded,
+      BudgetUsageStatus.exceeded => Icons.warning_amber_rounded,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usage = ref.watch(budgetUsageProvider(budget));
+
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 15, 22, 14),
+            child: usage.when(
+              loading: () => const SizedBox(
+                height: 105,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, stackTrace) => const SizedBox(
+                height: 105,
+                child: Center(
+                  child: Text(
+                    'Unable to calculate budget usage.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+              ),
+              data: (result) {
+                final spent = Money(minorUnits: result.spentMinor).formatted;
+
+                final remainingAmount = Money(
+                  minorUnits: result.remainingMinor.abs(),
+                ).formatted;
+
+                final remainingLabel = result.remainingMinor >= 0
+                    ? 'Remaining'
+                    : 'Over budget by';
+
+                final progress = (result.usagePercentage / 100).clamp(0.0, 1.0);
+
+                final statusColour = _statusColour(result.status);
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Budget usage',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 20,
+                        height: 1,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 13),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _UsageValue(label: 'Spent', value: spent),
+                        ),
+                        Expanded(
+                          child: _UsageValue(
+                            label: remainingLabel,
+                            value: remainingAmount,
+                            alignment: CrossAxisAlignment.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 6,
+                        color: statusColour,
+                        backgroundColor: AppColours.progressTrack,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _BudgetUsageStatusBadge(
+                              label: result.status.label,
+                              icon: _statusIcon(result.status),
+                              colour: statusColour,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${result.usagePercentage.toStringAsFixed(1)}%',
+                          style: const TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.ink,
+                            fontSize: 20,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.category_outlined,
+            label: 'Budget category',
+            value: categoryName,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.calendar_view_month_outlined,
+            label: 'Budget period',
+            value: budget.periodType.label,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.date_range_outlined,
+            label: 'Start date',
+            value: formattedStartDate,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.event_available_outlined,
+            label: 'End date',
+            value: formattedEndDate,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.notifications_outlined,
+            label: 'Alert threshold',
+            value: '${budget.alertThresholdPercentage}%',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UsageValue extends StatelessWidget {
+  const _UsageValue({
+    required this.label,
+    required this.value,
+    this.alignment = CrossAxisAlignment.start,
+  });
+
+  final String label;
+  final String value;
+  final CrossAxisAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final amountAlignment = alignment == CrossAxisAlignment.end
+        ? Alignment.centerRight
+        : Alignment.centerLeft;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: alignment,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Farsan',
+            color: AppColours.ink,
+            fontSize: 20,
+            height: 1,
+            letterSpacing: 0.4,
+          ),
+        ),
+        const SizedBox(height: 3),
         ResponsiveAmountText(
           amount: value,
-          maximumWidth: 140,
-          alignment: Alignment.centerLeft,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+          maximumWidth: 130,
+          alignment: amountAlignment,
+          style: const TextStyle(
+            fontFamily: 'Farsan',
+            color: AppColours.ink,
+            fontSize: 20,
+            height: 1,
+            letterSpacing: 0.4,
+          ),
         ),
       ],
     );
   }
 }
 
-class _DetailTile extends StatelessWidget {
-  const _DetailTile({
-    required this.icon,
+class _BudgetUsageStatusBadge extends StatelessWidget {
+  const _BudgetUsageStatusBadge({
     required this.label,
-    required this.value,
+    required this.icon,
+    required this.colour,
   });
 
-  final IconData icon;
   final String label;
-  final String value;
+  final IconData icon;
+  final Color colour;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: Text(value),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: colour,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: AppColours.ink, size: 14),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              softWrap: true,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 15,
+                height: 1,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

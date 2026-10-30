@@ -8,11 +8,27 @@ import '../domain/services/personal_financial_report_calculator.dart';
 class PersonalReportPeriodNotifier extends Notifier<PersonalReportPeriod> {
   @override
   PersonalReportPeriod build() {
-    return PersonalReportPeriod.currentMonth;
+    final now = DateTime.now();
+
+    return PersonalReportPeriod.monthly(year: now.year, month: now.month);
   }
 
-  void selectPeriod(PersonalReportPeriod period) {
-    state = period;
+  void selectMode(PersonalReportMode mode) {
+    state = state.copyWith(mode: mode);
+  }
+
+  void selectMonth(int month) {
+    state = PersonalReportPeriod.monthly(year: state.year, month: month);
+  }
+
+  void selectYear(int year) {
+    if (state.isMonthly) {
+      state = PersonalReportPeriod.monthly(year: year, month: state.month!);
+
+      return;
+    }
+
+    state = PersonalReportPeriod.yearly(year: year);
   }
 }
 
@@ -25,8 +41,7 @@ final personalFinancialReportProvider =
     Provider.autoDispose<AsyncValue<PersonalFinancialReport>>((ref) {
       final selectedPeriod = ref.watch(personalReportPeriodProvider);
       final transactions = ref.watch(personalTransactionsProvider);
-
-      final dateRange = selectedPeriod.dateRange(DateTime.now());
+      final dateRange = selectedPeriod.dateRange;
 
       return transactions.whenData((items) {
         return PersonalFinancialReportCalculator.calculate(

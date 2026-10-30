@@ -10,6 +10,10 @@ import '../extensions/recurring_frequency_display.dart';
 import '../../../../app/router.dart';
 import '../../application/recurring_expense_controller.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/app_detail_row.dart';
 
 class RecurringExpenseDetailsScreen extends ConsumerWidget {
   const RecurringExpenseDetailsScreen({
@@ -147,108 +151,29 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
       recurringExpense.categoryId,
     );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Recurring expense details')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+    return AppPageScaffold(
+      title: 'Recurring expenses details',
+      onBack: () => context.pop(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(33, 30, 20, 40),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    child: Icon(
-                      TransactionCategoryIcons.forCategory(
-                        recurringExpense.categoryId,
-                      ),
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    recurringExpense.title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  ResponsiveAmountText(
-                    amount: recurringExpense.amount.formatted,
-                    maximumWidth: 280,
-                    alignment: Alignment.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Chip(
-                    label: Text(recurringExpense.active ? 'Active' : 'Paused'),
-                    avatar: Icon(
-                      recurringExpense.active
-                          ? Icons.check_circle_outline
-                          : Icons.pause_circle_outline,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _RecurringExpenseSummaryCard(recurringExpense: recurringExpense),
+          const SizedBox(height: 14),
+          _RecurringExpenseInformationCard(
+            recurringExpense: recurringExpense,
+            categoryName: categoryName,
+            formattedNextDueDate: _formatDate(recurringExpense.nextDueAt),
+            formattedEndDate: recurringExpense.endAt == null
+                ? 'No end date'
+                : _formatDate(recurringExpense.endAt!),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                _DetailTile(
-                  icon: Icons.category_outlined,
-                  label: 'Category',
-                  value: categoryName,
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.payment_outlined,
-                  label: 'Payment method',
-                  value: recurringExpense.paymentMethod.label,
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.repeat,
-                  label: 'Repeat schedule',
-                  value: recurringExpense.frequency.description(
-                    recurringExpense.interval,
-                  ),
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.calendar_today_outlined,
-                  label: 'Next due date',
-                  value: _formatDate(recurringExpense.nextDueAt),
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.notifications_outlined,
-                  label: 'Reminder',
-                  value: recurringExpense.reminderDaysBefore == 0
-                      ? 'On the due date'
-                      : '${recurringExpense.reminderDaysBefore} '
-                            'day(s) before',
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.event_busy_outlined,
-                  label: 'End date',
-                  value: recurringExpense.endAt == null
-                      ? 'No end date'
-                      : _formatDate(recurringExpense.endAt!),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 34),
           FilledButton.icon(
             onPressed: isChangingStatus
                 ? null
                 : () => _editRecurringExpense(context),
-            icon: const Icon(Icons.edit_outlined),
+            style: AppStyles.primaryActionButton,
+            icon: const Icon(Icons.edit_outlined, size: 17),
             label: const Text('Edit recurring expense'),
           ),
           const SizedBox(height: 12),
@@ -256,6 +181,7 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
             onPressed: isChangingStatus
                 ? null
                 : () => _changeActiveStatus(context, ref),
+            style: AppStyles.neutralActionButton,
             icon: isChangingStatus
                 ? const SizedBox(
                     width: 18,
@@ -266,6 +192,7 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
                     recurringExpense.active
                         ? Icons.pause_outlined
                         : Icons.play_arrow_outlined,
+                    size: 17,
                   ),
             label: Text(
               isChangingStatus
@@ -280,10 +207,8 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
             onPressed: isChangingStatus
                 ? null
                 : () => _deleteRecurringExpense(context, ref),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            icon: const Icon(Icons.delete_outline),
+            style: AppStyles.destructiveActionButton,
+            icon: const Icon(Icons.delete_outline, size: 17),
             label: const Text('Delete recurring expense'),
           ),
         ],
@@ -292,23 +217,193 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
   }
 }
 
-class _DetailTile extends StatelessWidget {
-  const _DetailTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+class _RecurringExpenseSummaryCard extends StatelessWidget {
+  const _RecurringExpenseSummaryCard({required this.recurringExpense});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final RecurringExpense recurringExpense;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: Text(value),
+    final statusColour = recurringExpense.active
+        ? AppColours.activeGreen
+        : AppColours.ink;
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 142),
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: AppColours.paleYellow,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                TransactionCategoryIcons.forCategory(
+                  recurringExpense.categoryId,
+                ),
+                color: AppColours.ink,
+                size: 19,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              recurringExpense.title,
+              softWrap: true,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 25,
+                height: 1,
+                letterSpacing: 0.7,
+              ),
+            ),
+            const SizedBox(height: 5),
+            ResponsiveAmountText(
+              amount: recurringExpense.amount.formatted,
+              maximumWidth: 280,
+              alignment: Alignment.center,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 20,
+                height: 1,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColours.white,
+                border: Border.all(color: statusColour, width: 1),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    recurringExpense.active
+                        ? Icons.check
+                        : Icons.pause_outlined,
+                    color: statusColour,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    recurringExpense.active ? 'Active' : 'Paused',
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: statusColour,
+                      fontSize: 15,
+                      height: 1,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecurringExpenseInformationCard extends StatelessWidget {
+  const _RecurringExpenseInformationCard({
+    required this.recurringExpense,
+    required this.categoryName,
+    required this.formattedNextDueDate,
+    required this.formattedEndDate,
+  });
+
+  final RecurringExpense recurringExpense;
+  final String categoryName;
+  final String formattedNextDueDate;
+  final String formattedEndDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final reminder = recurringExpense.reminderDaysBefore == 0
+        ? 'On the due date'
+        : '${recurringExpense.reminderDaysBefore} day(s) before';
+
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Column(
+        children: [
+          AppDetailRow(
+            icon: Icons.category_outlined,
+            label: 'Category',
+            value: categoryName,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.payment_outlined,
+            label: 'Payment method',
+            value: recurringExpense.paymentMethod.label,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.repeat,
+            label: 'Repeat schedule',
+            value: recurringExpense.frequency.description(
+              recurringExpense.interval,
+            ),
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.calendar_today_outlined,
+            label: 'Next due date',
+            value: formattedNextDueDate,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.notifications_outlined,
+            label: 'Reminder',
+            value: reminder,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.event_busy_outlined,
+            label: 'End date',
+            value: formattedEndDate,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,0 +1,258 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/app_colours.dart';
+import '../../application/notification_providers.dart';
+import '../../domain/entities/user_notification.dart';
+import '../widgets/notification_filter_bar.dart';
+import '../widgets/user_notification_card.dart';
+import '../../../../core/presentation/widgets/app_section_header.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router.dart';
+import '../../../budgets/application/budget_providers.dart';
+
+class NotificationsScreen extends ConsumerStatefulWidget {
+  const NotificationsScreen({required this.onBack, super.key});
+
+  final VoidCallback onBack;
+
+  @override
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  NotificationFilter _selectedFilter = NotificationFilter.all;
+
+  Future<void> _openNotification(UserNotification notification) async {
+    try {
+      await ref.read(markNotificationAsReadProvider).call(notification);
+
+      final referenceType = notification.referenceType;
+
+      if (referenceType == null) {
+        return;
+      }
+
+      if (referenceType != 'budget') {
+        _showMessage(
+          'The related ${referenceType.replaceAll('_', ' ')} page '
+          'is not available yet.',
+        );
+        return;
+      }
+
+      final budgetId = notification.referenceId;
+
+      if (budgetId == null || budgetId.isEmpty) {
+        _showMessage('This notification does not contain a budget reference.');
+        return;
+      }
+
+      final budget = await ref
+          .read(getBudgetProvider)
+          .call(ownerId: notification.ownerId, budgetId: budgetId);
+
+      if (!mounted) {
+        return;
+      }
+
+      if (budget == null) {
+        _showMessage('The related budget is no longer available.');
+        return;
+      }
+
+      await context.push(AppRoutes.budgetDetails, extra: budget);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      _showMessage('The notification could not be opened.');
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notificationsAsync = ref.watch(userNotificationsProvider);
+    final notifications =
+        notificationsAsync.value ?? const <UserNotification>[];
+
+    final unreadCount = notifications
+        .where((notification) => !notification.isRead)
+        .length;
+
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = screenWidth >= 600 ? 40.0 : 22.0;
+
+    return ColoredBox(
+      color: AppColours.paleYellow,
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: AppColours.background,
+          child: Column(
+            children: [
+              const _BrandHeader(),
+              AppSectionHeader(title: 'Notifications', onBack: widget.onBack),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  16,
+                  horizontalPadding,
+                  14,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: NotificationFilterBar(
+                    selectedFilter: _selectedFilter,
+                    unreadCount: unreadCount,
+                    onFilterSelected: (filter) {
+                      setState(() {
+                        _selectedFilter = filter;
+                      });
+                    },
+                  ),
+                ),
+              ),
+              Expanded(
+                child: notificationsAsync.when(
+                  data: (notifications) {
+                    final visibleNotifications =
+                        _selectedFilter == NotificationFilter.unread
+                        ? notifications
+                              .where((notification) => !notification.isRead)
+                              .toList()
+                        : notifications;
+
+                    if (visibleNotifications.isEmpty) {
+                      return _EmptyNotifications(
+                        showingUnread:
+                            _selectedFilter == NotificationFilter.unread,
+                      );
+                    }
+
+                    return ListView.separated(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        2,
+                        horizontalPadding,
+                        32,
+                      ),
+                      itemCount: visibleNotifications.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 20),
+                      itemBuilder: (context, index) {
+                        final notification = visibleNotifications[index];
+
+                        return UserNotificationCard(
+                          notification: notification,
+                          onTap: () {
+                            unawaited(_openNotification(notification));
+                          },
+                        );
+                      },
+                    );
+                  },
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => _NotificationError(
+                    onRetry: () {
+                      ref.invalidate(userNotificationsProvider);
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 55,
+      width: double.infinity,
+      color: AppColours.paleYellow,
+      alignment: Alignment.center,
+      child: Image.asset(
+        'assets/images/DuitWise.png',
+        width: 92,
+        fit: BoxFit.contain,
+      ),
+    );
+  }
+}
+
+class _EmptyNotifications extends StatelessWidget {
+  const _EmptyNotifications({required this.showingUnread});
+
+  final bool showingUnread;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          showingUnread
+              ? 'You have read every notification.'
+              : 'You do not have any notifications yet.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: AppColours.mutedText,
+            fontSize: 20,
+            fontWeight: FontWeight.w500,
+            height: 1.3,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NotificationError extends StatelessWidget {
+  const _NotificationError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'The notifications could not be loaded.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -11,6 +11,12 @@ import '../../domain/entities/recurring_expense.dart';
 import '../../domain/entities/recurring_expense_enums.dart';
 import '../extensions/recurring_frequency_display.dart';
 import '../../../../core/domain/constants/money_limits.dart';
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_date_form_field.dart';
+import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/receipt_form_panel.dart';
 
 class RecurringExpenseFormScreen extends ConsumerStatefulWidget {
   const RecurringExpenseFormScreen({this.recurringExpense, super.key});
@@ -250,233 +256,352 @@ class _RecurringExpenseFormScreenState
     final isSaving = controllerState.isLoading;
     final interval = int.tryParse(_intervalController.text) ?? 1;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isEditing ? 'Edit recurring expense' : 'Add recurring expense',
-        ),
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              TextFormField(
-                controller: _titleController,
-                enabled: !isSaving,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateTitle,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _amountController,
-                enabled: !isSaving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Expected amount',
-                  prefixText: 'RM ',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateAmount,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _categoryId,
-                decoration: const InputDecoration(
-                  labelText: 'Expense category',
-                  border: OutlineInputBorder(),
-                ),
-                items: PredefinedTransactionCategories.expenses
-                    .map(
-                      (category) => DropdownMenuItem(
-                        value: category.id,
-                        child: Text(category.name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: isSaving
-                    ? null
-                    : (categoryId) {
-                        if (categoryId != null) {
-                          setState(() {
-                            _categoryId = categoryId;
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<PaymentMethod>(
-                initialValue: _paymentMethod,
-                decoration: const InputDecoration(
-                  labelText: 'Payment method',
-                  border: OutlineInputBorder(),
-                ),
-                items: PaymentMethod.values
-                    .map(
-                      (method) => DropdownMenuItem(
-                        value: method,
-                        child: Text(method.label),
-                      ),
-                    )
-                    .toList(),
-                onChanged: isSaving
-                    ? null
-                    : (method) {
-                        if (method != null) {
-                          setState(() {
-                            _paymentMethod = method;
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Repeat schedule',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return AppPageScaffold(
+      title: _isEditing ? 'Edit recurring expenses' : 'Add recurring expenses',
+      onBack: () => Navigator.of(context).pop(),
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 25, 24, 40),
+          children: [
+            ReceiptFormPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
+                  AppFormFieldShadow(
                     child: TextFormField(
-                      controller: _intervalController,
+                      controller: _titleController,
                       enabled: !isSaving,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'Repeat every',
-                        border: OutlineInputBorder(),
+                      maxLength: 100,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
                       ),
-                      validator: _validateInterval,
-                      onChanged: (_) => setState(() {}),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Title',
+                      ),
+                      validator: _validateTitle,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<RecurringFrequency>(
-                      initialValue: _frequency,
-                      decoration: const InputDecoration(
-                        labelText: 'Frequency',
-                        border: OutlineInputBorder(),
+                  const SizedBox(height: 14),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _amountController,
+                      enabled: !isSaving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                      items: RecurringFrequency.values
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Expected amount',
+                        prefixText: 'RM ',
+                      ),
+                      validator: _validateAmount,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _categoryId,
+                      isExpanded: true,
+                      menuMaxHeight: 220,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Expense category',
+                      ),
+                      items: PredefinedTransactionCategories.expenses
                           .map(
-                            (frequency) => DropdownMenuItem(
-                              value: frequency,
-                              child: Text(frequency.unitLabel),
+                            (category) => DropdownMenuItem(
+                              value: category.id,
+                              child: Text(
+                                category.name,
+                                style: const TextStyle(
+                                  fontFamily: 'Farsan',
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
                           )
                           .toList(),
                       onChanged: isSaving
                           ? null
-                          : (frequency) {
-                              if (frequency != null) {
+                          : (categoryId) {
+                              if (categoryId != null) {
                                 setState(() {
-                                  _frequency = frequency;
+                                  _categoryId = categoryId;
                                 });
                               }
                             },
                     ),
                   ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<PaymentMethod>(
+                      initialValue: _paymentMethod,
+                      isExpanded: true,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Payment method',
+                      ),
+                      items: PaymentMethod.values
+                          .map(
+                            (method) => DropdownMenuItem(
+                              value: method,
+                              child: Text(
+                                method.label,
+                                style: const TextStyle(
+                                  fontFamily: 'Farsan',
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isSaving
+                          ? null
+                          : (method) {
+                              if (method != null) {
+                                setState(() {
+                                  _paymentMethod = method;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: Text(
+                      'Repeat schedule',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: AppFormFieldShadow(
+                          child: TextFormField(
+                            controller: _intervalController,
+                            enabled: !isSaving,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 15,
+                              letterSpacing: 0.5,
+                            ),
+                            decoration: AppStyles.formFieldDecoration(
+                              labelText: 'Repeat every',
+                            ),
+                            validator: _validateInterval,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: AppFormFieldShadow(
+                          child: DropdownButtonFormField<RecurringFrequency>(
+                            initialValue: _frequency,
+                            isExpanded: true,
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 15,
+                              letterSpacing: 0.5,
+                            ),
+                            decoration: AppStyles.formFieldDecoration(
+                              labelText: 'Frequency',
+                            ),
+                            items: RecurringFrequency.values
+                                .map(
+                                  (frequency) => DropdownMenuItem(
+                                    value: frequency,
+                                    child: Text(
+                                      frequency.unitLabel,
+                                      style: const TextStyle(
+                                        fontFamily: 'Farsan',
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: isSaving
+                                ? null
+                                : (frequency) {
+                                    if (frequency != null) {
+                                      setState(() {
+                                        _frequency = frequency;
+                                      });
+                                    }
+                                  },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      _frequency.description(interval),
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.deleteRed,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  AppDateFormField(
+                    title: 'Next due date',
+                    value: _formatDate(_nextDueAt),
+                    onTap: isSaving ? null : _selectNextDueDate,
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.only(left: 18, right: 4),
+                      decoration: BoxDecoration(
+                        color: AppColours.white,
+                        border: Border.all(color: AppColours.ink, width: 1),
+                        borderRadius: BorderRadius.circular(19),
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Set an end date',
+                              style: TextStyle(
+                                fontFamily: 'Farsan',
+                                color: AppColours.ink,
+                                fontSize: 15,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                          Transform.scale(
+                            scale: 0.7,
+                            child: Switch(
+                              value: _hasEndDate,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              thumbColor: WidgetStateProperty.resolveWith((
+                                states,
+                              ) {
+                                return states.contains(WidgetState.selected)
+                                    ? AppColours.healthyGreen
+                                    : AppColours.white;
+                              }),
+                              trackColor: const WidgetStatePropertyAll(
+                                AppColours.progressTrack,
+                              ),
+                              trackOutlineColor: const WidgetStatePropertyAll(
+                                AppColours.ink,
+                              ),
+                              onChanged: isSaving
+                                  ? null
+                                  : (value) {
+                                      setState(() {
+                                        _hasEndDate = value;
+                                        _endAt = value
+                                            ? (_endAt ?? _nextDueAt)
+                                            : null;
+                                      });
+                                    },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_hasEndDate) ...[
+                    const SizedBox(height: 26),
+                    AppDateFormField(
+                      title: 'End date',
+                      value: _formatDate(_endAt ?? _nextDueAt),
+                      onTap: isSaving ? null : _selectEndDate,
+                    ),
+                  ],
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _reminderController,
+                      enabled: !isSaving,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Remind me before',
+                        suffixText: 'day(s)',
+                      ),
+                      validator: _validateReminderDays,
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                  FilledButton.icon(
+                    onPressed: isSaving ? null : _save,
+                    style: AppStyles.primaryActionButton,
+                    icon: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined, size: 17),
+                    label: Text(
+                      isSaving
+                          ? 'Saving...'
+                          : _isEditing
+                          ? 'Update schedule'
+                          : 'Save schedule',
+                    ),
+                  ),
+                  const SizedBox(height: 26),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                _frequency.description(interval),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                shape: RoundedRectangleBorder(
-                  side: Divider.createBorderSide(context),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                title: const Text('Next due date'),
-                subtitle: Text(_formatDate(_nextDueAt)),
-                trailing: const Icon(Icons.calendar_today_outlined),
-                onTap: isSaving ? null : _selectNextDueDate,
-              ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                title: const Text('Set an end date'),
-                value: _hasEndDate,
-                onChanged: isSaving
-                    ? null
-                    : (value) {
-                        setState(() {
-                          _hasEndDate = value;
-                          _endAt = value ? (_endAt ?? _nextDueAt) : null;
-                        });
-                      },
-              ),
-              if (_hasEndDate) ...[
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    side: Divider.createBorderSide(context),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  title: const Text('End date'),
-                  subtitle: Text(_formatDate(_endAt ?? _nextDueAt)),
-                  trailing: const Icon(Icons.event_busy_outlined),
-                  onTap: isSaving ? null : _selectEndDate,
-                ),
-              ],
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _reminderController,
-                enabled: !isSaving,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Remind me before',
-                  suffixText: 'day(s)',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateReminderDays,
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: isSaving ? null : _save,
-                icon: isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(
-                  isSaving
-                      ? 'Saving...'
-                      : _isEditing
-                      ? 'Update schedule'
-                      : 'Save schedule',
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
