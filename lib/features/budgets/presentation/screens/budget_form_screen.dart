@@ -10,6 +10,12 @@ import '../../domain/entities/budget_enums.dart';
 import '../../domain/services/budget_period_calculator.dart';
 import '../extensions/budget_display_extensions.dart';
 import '../../../../core/domain/constants/money_limits.dart';
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/receipt_form_panel.dart';
+import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
+import '../../../../core/presentation/widgets/app_date_form_field.dart';
 
 class BudgetFormScreen extends ConsumerStatefulWidget {
   const BudgetFormScreen({this.budget, super.key});
@@ -81,8 +87,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   String get _periodPreview {
     final period = _selectedPeriod;
 
-    return '${_formatDate(period.startAt)} – '
-        '${_formatDate(period.endAt)}';
+    return '${_formatDate(period.startAt)} - ${_formatDate(period.endAt)}';
   }
 
   Future<void> _selectReferenceDate() async {
@@ -255,185 +260,230 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     final controllerState = ref.watch(budgetControllerProvider);
     final isSaving = controllerState.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit budget' : 'Add budget')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              TextFormField(
-                controller: _nameController,
-                enabled: !isSaving,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'Budget name',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateName,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _categorySelection,
-                decoration: const InputDecoration(
-                  labelText: 'Spending category',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: _allCategories,
-                    child: Text('All expense categories'),
-                  ),
-                  ...PredefinedTransactionCategories.expenses.map(
-                    (category) => DropdownMenuItem(
-                      value: category.id,
-                      child: Text(category.name),
+    return AppPageScaffold(
+      title: _isEditing ? 'Edit budget' : 'Add budget',
+      onBack: () => Navigator.of(context).pop(),
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 25, 24, 40),
+          children: [
+            ReceiptFormPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _nameController,
+                      enabled: !isSaving,
+                      maxLength: 100,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Budget name',
+                      ),
+                      validator: _validateName,
                     ),
                   ),
-                ],
-                onChanged: isSaving
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() {
-                            _categorySelection = value;
-                          });
-                        }
-                      },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _limitController,
-                enabled: !isSaving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Budget limit',
-                  prefixText: 'RM ',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateLimit,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<BudgetPeriodType>(
-                initialValue: _periodType,
-                decoration: const InputDecoration(
-                  labelText: 'Budget period',
-                  border: OutlineInputBorder(),
-                ),
-                items: BudgetPeriodType.values
-                    .map(
-                      (type) => DropdownMenuItem(
-                        value: type,
-                        child: Text(type.label),
+                  const SizedBox(height: 11),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _categorySelection,
+                      isExpanded: true,
+                      menuMaxHeight: 220,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
                       ),
-                    )
-                    .toList(),
-                onChanged: isSaving
-                    ? null
-                    : (type) {
-                        if (type != null) {
-                          setState(() {
-                            _periodType = type;
-                          });
-                        }
-                      },
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Spending category',
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: _allCategories,
+                          child: Text(
+                            'All expense categories',
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        ...PredefinedTransactionCategories.expenses.map(
+                          (category) => DropdownMenuItem(
+                            value: category.id,
+                            child: Text(
+                              category.name,
+                              style: const TextStyle(
+                                fontFamily: 'Farsan',
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: isSaving
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setState(() {
+                                  _categorySelection = value;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _limitController,
+                      enabled: !isSaving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Budget limit',
+                        prefixText: 'RM ',
+                      ),
+                      validator: _validateLimit,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<BudgetPeriodType>(
+                      initialValue: _periodType,
+                      isExpanded: true,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Budget period',
+                      ),
+                      items: BudgetPeriodType.values
+                          .map(
+                            (type) => DropdownMenuItem(
+                              value: type,
+                              child: Text(
+                                type.label,
+                                style: const TextStyle(
+                                  fontFamily: 'Farsan',
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isSaving
+                          ? null
+                          : (type) {
+                              if (type != null) {
+                                setState(() {
+                                  _periodType = type;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  if (_periodType == BudgetPeriodType.custom) ...[
+                    AppDateFormField(
+                      title: 'Start date',
+                      value: _formatDate(_customStartAt),
+                      onTap: isSaving ? null : _selectCustomStartDate,
+                    ),
+                    const SizedBox(height: 26),
+                    AppDateFormField(
+                      title: 'End date',
+                      value: _formatDate(_customEndAt),
+                      onTap: isSaving ? null : _selectCustomEndDate,
+                    ),
+                  ] else
+                    AppDateFormField(
+                      title: _periodType == BudgetPeriodType.monthly
+                          ? 'Select budget month'
+                          : 'Select a date within the budget week',
+                      value: _formatDate(_referenceDate),
+                      onTap: isSaving ? null : _selectReferenceDate,
+                    ),
+                  const SizedBox(height: 5),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      'Budget period: $_periodPreview',
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.deleteRed,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _thresholdController,
+                      enabled: !isSaving,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Alert threshold',
+                        suffixText: '%',
+                      ),
+                      validator: _validateThreshold,
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                  FilledButton.icon(
+                    onPressed: isSaving ? null : _save,
+                    style: AppStyles.primaryActionButton,
+                    icon: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined, size: 17),
+                    label: Text(
+                      isSaving
+                          ? 'Saving...'
+                          : _isEditing
+                          ? 'Update budget'
+                          : 'Save budget',
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                ],
               ),
-              const SizedBox(height: 16),
-              if (_periodType == BudgetPeriodType.custom) ...[
-                _DateTile(
-                  title: 'Start date',
-                  value: _formatDate(_customStartAt),
-                  onTap: isSaving ? null : _selectCustomStartDate,
-                ),
-                const SizedBox(height: 12),
-                _DateTile(
-                  title: 'End date',
-                  value: _formatDate(_customEndAt),
-                  onTap: isSaving ? null : _selectCustomEndDate,
-                ),
-              ] else
-                _DateTile(
-                  title: _periodType == BudgetPeriodType.monthly
-                      ? 'Select budget month'
-                      : 'Select a date within the budget week',
-                  value: _formatDate(_referenceDate),
-                  onTap: isSaving ? null : _selectReferenceDate,
-                ),
-              const SizedBox(height: 12),
-              Text(
-                'Budget period: $_periodPreview',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _thresholdController,
-                enabled: !isSaving,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Alert threshold',
-                  suffixText: '%',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateThreshold,
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: isSaving ? null : _save,
-                icon: isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(
-                  isSaving
-                      ? 'Saving...'
-                      : _isEditing
-                      ? 'Update budget'
-                      : 'Save budget',
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _DateTile extends StatelessWidget {
-  const _DateTile({
-    required this.title,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String title;
-  final String value;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      shape: RoundedRectangleBorder(
-        side: Divider.createBorderSide(context),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      title: Text(title),
-      subtitle: Text(value),
-      trailing: const Icon(Icons.calendar_today_outlined),
-      onTap: onTap,
     );
   }
 }
