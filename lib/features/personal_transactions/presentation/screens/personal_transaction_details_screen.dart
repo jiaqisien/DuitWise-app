@@ -11,6 +11,10 @@ import '../extensions/personal_transaction_display_extensions.dart';
 import '../icons/transaction_category_icons.dart';
 import '../../domain/entities/personal_receipt_details.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
+import '../../../../core/presentation/widgets/app_detail_row.dart';
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 
 class PersonalTransactionDetailsScreen extends ConsumerWidget {
   const PersonalTransactionDetailsScreen({
@@ -92,91 +96,37 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
     final controllerState = ref.watch(personalTransactionControllerProvider);
     final isDeleting = controllerState.isLoading;
     final isIncome = transaction.type == PersonalTransactionType.income;
-    final colour = isIncome ? Colors.green : Colors.red;
     final receiptDetails = transaction.receiptDetails;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Transaction details')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+    final categoryName = PredefinedTransactionCategories.nameFor(
+      transaction.categoryId,
+    );
+
+    return AppPageScaffold(
+      title: 'Transaction details',
+      onBack: () => context.pop(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(33, 30, 20, 40),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: colour.withValues(alpha: 0.12),
-                    foregroundColor: colour,
-                    child: Icon(
-                      TransactionCategoryIcons.forCategory(
-                        transaction.categoryId,
-                      ),
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    PredefinedTransactionCategories.nameFor(
-                      transaction.categoryId,
-                    ),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  ResponsiveAmountText(
-                    amount: transaction.amount.formatted,
-                    maximumWidth: 280,
-                    alignment: Alignment.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: colour,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(transaction.type.label),
-                ],
-              ),
-            ),
+          _TransactionSummaryCard(
+            transaction: transaction,
+            categoryName: categoryName,
+            isIncome: isIncome,
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                _DetailTile(
-                  icon: Icons.calendar_today_outlined,
-                  label: 'Date',
-                  value: _formatDate(transaction.occurredAt),
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.payment_outlined,
-                  label: 'Payment method',
-                  value: transaction.paymentMethod.label,
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.input_outlined,
-                  label: 'Source',
-                  value: transaction.source.label,
-                ),
-                const Divider(height: 1),
-                _DetailTile(
-                  icon: Icons.notes_outlined,
-                  label: 'Notes',
-                  value: transaction.note ?? 'No notes',
-                ),
-              ],
-            ),
+          const SizedBox(height: 14),
+          _TransactionInformationCard(
+            transaction: transaction,
+            formattedDate: _formatDate(transaction.occurredAt),
           ),
           if (receiptDetails != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _ReceiptBreakdownCard(details: receiptDetails),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 34),
           FilledButton.icon(
             onPressed: isDeleting ? null : () => _editTransaction(context),
-            icon: const Icon(Icons.edit_outlined),
+            style: AppStyles.primaryActionButton,
+            icon: const Icon(Icons.edit_outlined, size: 17),
             label: const Text('Edit transaction'),
           ),
           const SizedBox(height: 12),
@@ -184,14 +134,166 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
             onPressed: isDeleting
                 ? null
                 : () => _deleteTransaction(context, ref),
+            style: AppStyles.destructiveActionButton,
             icon: isDeleting
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.delete_outline),
+                : const Icon(Icons.delete_outline, size: 17),
             label: Text(isDeleting ? 'Deleting...' : 'Delete transaction'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TransactionSummaryCard extends StatelessWidget {
+  const _TransactionSummaryCard({
+    required this.transaction,
+    required this.categoryName,
+    required this.isIncome,
+  });
+
+  final PersonalTransaction transaction;
+  final String categoryName;
+  final bool isIncome;
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColour = isIncome
+        ? AppColours.activeGreen
+        : AppColours.deleteRed;
+
+    final markerColour = isIncome
+        ? AppColours.healthyGreen
+        : AppColours.deleteRed;
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 142),
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: markerColour.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                TransactionCategoryIcons.forCategory(transaction.categoryId),
+                color: accentColour,
+                size: 19,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              categoryName,
+              softWrap: true,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 20,
+                height: 1,
+                letterSpacing: 0.6,
+              ),
+            ),
+            const SizedBox(height: 5),
+            ResponsiveAmountText(
+              amount: transaction.amount.formatted,
+              maximumWidth: 280,
+              alignment: Alignment.center,
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: accentColour,
+                fontSize: 25,
+                fontWeight: FontWeight.w600,
+                height: 1,
+                letterSpacing: 0.7,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              transaction.type.label,
+              softWrap: true,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 18,
+                height: 1,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TransactionInformationCard extends StatelessWidget {
+  const _TransactionInformationCard({
+    required this.transaction,
+    required this.formattedDate,
+  });
+
+  final PersonalTransaction transaction;
+  final String formattedDate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Column(
+        children: [
+          AppDetailRow(
+            icon: Icons.calendar_today_outlined,
+            label: 'Date',
+            value: formattedDate,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.payment_outlined,
+            label: 'Payment method',
+            value: transaction.paymentMethod.label,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.input_outlined,
+            label: 'Source',
+            value: transaction.source.label,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.notes_outlined,
+            label: 'Notes',
+            value: transaction.note ?? 'No notes',
           ),
         ],
       ),
@@ -286,27 +388,6 @@ class _ReceiptAmountRow extends StatelessWidget {
           ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
         ],
       ),
-    );
-  }
-}
-
-class _DetailTile extends StatelessWidget {
-  const _DetailTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: Text(value),
     );
   }
 }
