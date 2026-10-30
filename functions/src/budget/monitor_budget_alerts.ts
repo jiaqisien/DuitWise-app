@@ -11,6 +11,9 @@ import {onDocumentWritten} from "firebase-functions/v2/firestore";
 import {calculateBudgetAlert} from "./budget_alert_calculator";
 import {createBudgetAlertReference} from "./budget_alert_reference";
 import {BudgetAlertType} from "./budget_alert_types";
+import {
+  sendUserPushNotification,
+} from "../notifications/send_user_push_notification";
 
 if (getApps().length === 0) {
   initializeApp();
@@ -205,26 +208,51 @@ export const monitorBudgetAlerts = onDocumentWritten(
         calculation.usagePercentage,
       );
 
-      await firestore.runTransaction(async (transaction) => {
-        const existingNotification = await transaction.get(
-          notificationReference,
-        );
+      const notificationCreated = await firestore.runTransaction(
+        async (transaction) => {
+          const existingNotification = await transaction.get(
+            notificationReference,
+          );
 
-        if (existingNotification.exists) {
-          return;
-        }
+          if (existingNotification.exists) {
+            return false;
+          }
 
-        transaction.create(notificationReference, {
-          ownerId: uid,
-          type: calculation.alertType,
-          title: alertText.title,
-          message: alertText.message,
-          referenceType: "budget",
-          referenceId: budgetDocument.id,
-          isRead: false,
-          createdAt: FieldValue.serverTimestamp(),
+          transaction.create(notificationReference, {
+            ownerId: uid,
+            type: calculation.alertType,
+            title: alertText.title,
+            message: alertText.message,
+            referenceType: "budget",
+            referenceId: budgetDocument.id,
+            isRead: false,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+
+          return true;
         });
-      });
+
+      if (notificationCreated) {
+        try {
+          await sendUserPushNotification(uid, {
+            title: alertText.title,
+            body: alertText.message,
+            data: {
+              type: calculation.alertType,
+              referenceType: "budget",
+              referenceId: budgetDocument.id,
+              notificationId,
+            },
+          });
+        } catch (error) {
+          logger.error("Budget push notification delivery failed.", {
+            uid,
+            budgetId: budgetDocument.id,
+            notificationId,
+            error,
+          });
+        }
+      }
 
       logger.info("Budget alert evaluation completed.", {
         uid,
