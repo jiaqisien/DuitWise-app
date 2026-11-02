@@ -16,13 +16,15 @@ import '../../domain/entities/personal_receipt_details.dart';
 import '../../../receipt_processing/application/receipt_extraction_controller.dart';
 import '../../../receipt_processing/application/receipt_processing_controller.dart';
 import '../../../../core/domain/constants/money_limits.dart';
-import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 import '../../../../core/presentation/widgets/receipt_form_panel.dart';
 import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
 import '../../../../core/presentation/widgets/app_date_form_field.dart';
+import '../../../receipt_processing/presentation/widgets/receipt_breakdown_card.dart';
+import '../../../receipt_processing/domain/entities/receipt_line_item.dart';
+import '../icons/transaction_category_icons.dart';
 
 class AddPersonalTransactionScreen extends ConsumerStatefulWidget {
   const AddPersonalTransactionScreen({
@@ -203,39 +205,94 @@ class _AddPersonalTransactionScreenState
     final applySuggestion = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Category suggestion'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                categoryName,
-                style: Theme.of(dialogContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              Text(suggestion.reason),
-              const SizedBox(height: 12),
-              const Text(
-                'You can apply this suggestion and still change '
-                'the category before saving.',
-              ),
-            ],
+        return Dialog(
+          backgroundColor: AppColours.paleYellow,
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColours.ink, width: 1),
+            borderRadius: BorderRadius.circular(19),
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Keep current'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      tooltip: 'Close',
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColours.ink,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Category suggestion',
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 25,
+                      letterSpacing: 0.75,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                      children: [
+                        Icon(
+                          TransactionCategoryIcons.forCategory(suggestion.categoryId),
+                          color: AppColours.ink,
+                          size: 21,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            categoryName,
+                            softWrap: true,
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 22,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 10),
+                  Text(
+                    suggestion.reason,
+                    softWrap: true,
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 18,
+                      letterSpacing: 0.5,
+                      height: 1.25,
+                    ),
+                  ),  
+                  const SizedBox(height: 22),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    style: AppStyles.primaryActionButton,
+                    child: const Text('Keep current'),
+                  ),
+                  const SizedBox(height: 15),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    style: AppStyles.primaryActionButton,
+                    icon: const Icon(Icons.check, size: 17),
+                    label: const Text('Apply suggestion'),
+                  ),
+                ],
+              ),
             ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Apply suggestion'),
-            ),
-          ],
+          ),
         );
       },
     );
@@ -250,6 +307,41 @@ class _AddPersonalTransactionScreenState
     });
   }
 
+  void _applyReceiptDraft(
+    ReceiptDraft receipt, {
+    PersonalTransactionSource source = PersonalTransactionSource.receipt,
+  }) {
+    setState(() {
+      _amountController.text = (receipt.totalMinor / 100).toStringAsFixed(2);
+      _occurredAt = receipt.transactionDate ?? DateTime.now();
+      _categoryId = receipt.categoryId;
+      _aiAssisted = receipt.aiAssisted;
+      _source = source;
+
+      _receiptDetails = PersonalReceiptDetails(
+        merchantName: receipt.merchantName,
+        subtotalMinor: receipt.subtotalMinor,
+        taxMinor: receipt.taxMinor,
+        serviceChargeMinor: receipt.serviceChargeMinor,
+        items: receipt.lineItems.map(
+          (item) {
+            return PersonalReceiptItem(
+              name: item.name,
+              quantity: item.quantity,
+              unitAmountMinor: item.unitAmountMinor,
+              subtotalMinor: item.subtotalMinor,
+              categoryId: item.categoryId,
+            );
+          },
+        ).toList(growable: false),
+      );
+
+      if (_noteController.text.trim().isEmpty) {
+        _noteController.text = receipt.merchantName;
+      }
+    });
+  }
+
   Future<void> _openReceiptScanner() async {
     ref.read(receiptProcessingControllerProvider.notifier).clearImage();
     ref.read(receiptExtractionControllerProvider.notifier).clearDraft();
@@ -260,33 +352,7 @@ class _AddPersonalTransactionScreenState
       return;
     }
 
-    setState(() {
-      _amountController.text = (receipt.totalMinor / 100).toStringAsFixed(2);
-      _occurredAt = receipt.transactionDate ?? DateTime.now();
-      _categoryId = receipt.categoryId;
-      _aiAssisted = receipt.aiAssisted;
-      _source = PersonalTransactionSource.receipt;
-      _receiptDetails = PersonalReceiptDetails(
-        merchantName: receipt.merchantName,
-        subtotalMinor: receipt.subtotalMinor,
-        taxMinor: receipt.taxMinor,
-        serviceChargeMinor: receipt.serviceChargeMinor,
-        items: receipt.lineItems
-            .map(
-              (item) => PersonalReceiptItem(
-                name: item.name,
-                quantity: item.quantity,
-                unitAmountMinor: item.unitAmountMinor,
-                subtotalMinor: item.subtotalMinor,
-                categoryId: item.categoryId,
-              ),
-            )
-            .toList(growable: false),
-      );
-      if (_noteController.text.trim().isEmpty) {
-        _noteController.text = receipt.merchantName;
-      }
-    });
+    _applyReceiptDraft(receipt);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -294,6 +360,89 @@ class _AddPersonalTransactionScreenState
           'Your confirmed receipt details were added to the expense form.',
         ),
       ),
+    );
+  }
+
+  Future<void> _openManualItemEntry() async {
+    final draft = ReceiptDraft(
+      merchantName: _noteController.text.trim(),
+      transactionDate: _occurredAt,
+      lineItems: const [],
+      subtotalMinor: 0,
+      taxMinor: 0,
+      serviceChargeMinor: 0,
+      totalMinor: 0,
+      currency: 'MYR',
+      categoryId: _categoryId,
+      aiAssisted: false,
+    );
+
+    final completedDraft = await context.push<ReceiptDraft>(
+      AppRoutes.reviewReceipt,
+      extra: draft,
+    );
+
+    if (completedDraft == null || !mounted) {
+      return;
+    }
+
+    _applyReceiptDraft(
+      completedDraft,
+      source: PersonalTransactionSource.manual,
+    );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'The item details were added to your expense.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editReceipt() async {
+    final details = _receiptDetails;
+
+    if (details == null) {
+      return;
+    }
+
+    final draft = ReceiptDraft(
+      merchantName: details.merchantName,
+      transactionDate: _occurredAt,
+      lineItems: details.items.map(
+        (item) {
+          return ReceiptLineItem(
+            name: item.name,
+            quantity: item.quantity,
+            unitAmountMinor: item.unitAmountMinor,
+            subtotalMinor: item.subtotalMinor,
+            categoryId: item.categoryId,
+            aiSuggested: _aiAssisted,
+          );
+        },
+      ).toList(growable: false),
+      subtotalMinor: details.subtotalMinor,
+      taxMinor: details.taxMinor,
+      serviceChargeMinor: details.serviceChargeMinor,
+      totalMinor: details.subtotalMinor + details.taxMinor + details.serviceChargeMinor,
+      currency: 'MYR',
+      categoryId: _categoryId,
+      aiAssisted: _aiAssisted,
+    );
+
+    final updatedReceipt = await context.push<ReceiptDraft>(
+      AppRoutes.reviewReceipt,
+      extra: draft,
+    );
+
+    if (updatedReceipt == null || !mounted) {
+      return;
+    }
+
+    _applyReceiptDraft(
+      updatedReceipt,
+      source: _source,
     );
   }
 
@@ -356,6 +505,8 @@ class _AddPersonalTransactionScreenState
                 occurredAt: _occurredAt,
                 categoryId: _categoryId,
                 paymentMethod: _paymentMethod,
+                source: _source,
+                receiptDetails: _receiptDetails,
                 aiAssisted:
                     _type == PersonalTransactionType.expense && _aiAssisted,
                 note: _noteController.text,
@@ -465,24 +616,49 @@ class _AddPersonalTransactionScreenState
                   ),
                   const SizedBox(height: 36),
                   if (_type == PersonalTransactionType.expense &&
-                      !_isEditing) ...[
-                    OutlinedButton.icon(
-                      onPressed: isSaving ? null : _openReceiptScanner,
-                      style: AppStyles.successActionButton,
+                      _receiptDetails == null) ...[
+                    if (!_isEditing) ...[
+                      OutlinedButton.icon(
+                        onPressed: isSaving ? null : _openReceiptScanner,
+                        style: AppStyles.successActionButton,
+                        icon: const Icon(
+                          Icons.document_scanner_outlined,
+                          size: 17,
+                        ),
+                        label: const Text('Scan receipt'),
+                      ),
+                      const SizedBox(height: 13),
+                    ],
+                    FilledButton.icon(
+                      onPressed: isSaving ? null : _openManualItemEntry,
+                      style: AppStyles.primaryActionButton,
                       icon: const Icon(
-                        Icons.document_scanner_outlined,
+                        Icons.format_list_bulleted,
                         size: 17,
                       ),
-                      label: Text(
-                        _receiptDetails == null
-                            ? 'Scan receipt'
-                            : 'Replace receipt',
-                      ),
+                      label: const Text('Add item details'),
                     ),
                     const SizedBox(height: 30),
                   ],
                   if (_receiptDetails != null) ...[
-                    _AttachedReceiptPreview(details: _receiptDetails!),
+                    ReceiptBreakdownCard(
+                      merchantName: _receiptDetails!.merchantName,
+                      items: _receiptDetails!.items.map(
+                        (item) {
+                          return ReceiptBreakdownItem(
+                            name: item.name,
+                            quantity: item.quantity,
+                            unitAmountMinor: item.unitAmountMinor,
+                            subtotalMinor: item.subtotalMinor,
+                            categoryName: PredefinedTransactionCategories.nameFor(item.categoryId),
+                          );
+                        },
+                      ).toList(growable: false),
+                      subtotalMinor: _receiptDetails!.subtotalMinor,
+                      taxMinor: _receiptDetails!.taxMinor,
+                      serviceChargeMinor: _receiptDetails!.serviceChargeMinor,
+                      onEdit: _editReceipt,
+                    ),
                     const SizedBox(height: 20),
                   ],
                   AppFormFieldShadow(
@@ -499,7 +675,7 @@ class _AddPersonalTransactionScreenState
                       ],
                       style: const TextStyle(
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -515,11 +691,11 @@ class _AddPersonalTransactionScreenState
                       key: ValueKey(_type),
                       initialValue: _categoryId,
                       isExpanded: true,
-                      menuMaxHeight: 230,
+                      menuMaxHeight: 300,
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -549,11 +725,11 @@ class _AddPersonalTransactionScreenState
                     child: DropdownButtonFormField<PaymentMethod>(
                       initialValue: _paymentMethod,
                       isExpanded: true,
-                      menuMaxHeight: 230,
+                      menuMaxHeight: 300,
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -593,7 +769,7 @@ class _AddPersonalTransactionScreenState
                       maxLines: 1,
                       style: const TextStyle(
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -695,103 +871,11 @@ class _TransactionTypeOption extends StatelessWidget {
             label,
             style: TextStyle(
               color: onTap == null ? AppColours.mutedText : AppColours.ink,
-              fontSize: 15,
+              fontSize: 18,
               letterSpacing: 0.75,
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _AttachedReceiptPreview extends StatelessWidget {
-  const _AttachedReceiptPreview({required this.details});
-
-  final PersonalReceiptDetails details;
-
-  String _formatMoney(int amountMinor) {
-    return 'RM ${(amountMinor / 100).toStringAsFixed(2)}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final totalMinor =
-        details.subtotalMinor + details.taxMinor + details.serviceChargeMinor;
-
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.receipt_long_outlined),
-        title: const Text('Receipt attached'),
-        subtitle: Text(
-          '${details.merchantName} • ${details.items.length} items',
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          ...details.items.map(
-            (item) => ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(item.name),
-              subtitle: Text(
-                '${item.quantity} x '
-                '${_formatMoney(item.unitAmountMinor)}',
-              ),
-              trailing: ResponsiveAmountText(
-                amount: _formatMoney(item.subtotalMinor),
-                maximumWidth: 110,
-              ),
-            ),
-          ),
-          const Divider(),
-          _ReceiptPreviewAmountRow(
-            label: 'Subtotal',
-            value: _formatMoney(details.subtotalMinor),
-          ),
-          _ReceiptPreviewAmountRow(
-            label: 'Tax',
-            value: _formatMoney(details.taxMinor),
-          ),
-          _ReceiptPreviewAmountRow(
-            label: 'Service charge',
-            value: _formatMoney(details.serviceChargeMinor),
-          ),
-          const Divider(),
-          _ReceiptPreviewAmountRow(
-            label: 'Total',
-            value: _formatMoney(totalMinor),
-            emphasised: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReceiptPreviewAmountRow extends StatelessWidget {
-  const _ReceiptPreviewAmountRow({
-    required this.label,
-    required this.value,
-    this.emphasised = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasised;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = emphasised
-        ? Theme.of(context).textTheme.titleMedium
-        : Theme.of(context).textTheme.bodyMedium;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
-        ],
       ),
     );
   }

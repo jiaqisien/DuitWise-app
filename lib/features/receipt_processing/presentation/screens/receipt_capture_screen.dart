@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/router.dart';
 
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../app/router.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../application/receipt_extraction_controller.dart';
 import '../../application/receipt_processing_controller.dart';
 import '../../domain/entities/prepared_receipt_image.dart';
-import '../../domain/entities/receipt_image_source.dart';
-import '../../application/receipt_extraction_controller.dart';
 import '../../domain/entities/receipt_draft.dart';
+import '../../domain/entities/receipt_image_source.dart';
+
+enum _ReceiptFailureAction { totalAmount, itemDetails }
 
 class ReceiptCaptureScreen extends ConsumerWidget {
   const ReceiptCaptureScreen({super.key});
 
   Future<void> _selectImage(WidgetRef ref, ReceiptImageSource source) async {
     ref.read(receiptExtractionControllerProvider.notifier).clearDraft();
-
     await ref
         .read(receiptProcessingControllerProvider.notifier)
         .selectImage(source);
@@ -29,12 +33,139 @@ class ReceiptCaptureScreen extends ConsumerWidget {
         .processReceipt(image);
   }
 
+  Future<void> _showProcessingFailureDialog(BuildContext context) async {
+    final action = await showDialog<_ReceiptFailureAction>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppColours.paleYellow,
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColours.ink, width: 1),
+            borderRadius: BorderRadius.circular(19),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      tooltip: 'Close',
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColours.ink,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColours.coral,
+                    size: 32,
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Oops! Scan unsuccessful',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColours.ink,
+                      fontSize: 22,
+                      letterSpacing: 0.75,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'You can still add your expense manually',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColours.ink,
+                      fontSize: 16,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(
+                        dialogContext,
+                      ).pop(_ReceiptFailureAction.totalAmount),
+                      style: AppStyles.primaryActionButton,
+                      icon: const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Enter total amount'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(
+                        dialogContext,
+                      ).pop(_ReceiptFailureAction.itemDetails),
+                      style: AppStyles.primaryActionButton,
+                      icon: const Icon(Icons.format_list_bulleted, size: 18),
+                      label: const Text('Enter item details'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!context.mounted || action == null) {
+      return;
+    }
+
+    if (action == _ReceiptFailureAction.totalAmount) {
+      context.pop();
+      return;
+    }
+
+    const manualDraft = ReceiptDraft(
+      merchantName: '',
+      transactionDate: null,
+      lineItems: [],
+      subtotalMinor: 0,
+      taxMinor: 0,
+      serviceChargeMinor: 0,
+      totalMinor: 0,
+      currency: 'MYR',
+      categoryId: 'expense_other',
+      aiAssisted: false,
+    );
+
+    final confirmedDraft = await context.push<ReceiptDraft>(
+      AppRoutes.reviewReceipt,
+      extra: manualDraft,
+    );
+
+    if (confirmedDraft != null && context.mounted) {
+      context.pop(confirmedDraft);
+    }
+  }
+
+  void _removeImage(WidgetRef ref) {
+    ref.read(receiptProcessingControllerProvider.notifier).clearImage();
+    ref.read(receiptExtractionControllerProvider.notifier).clearDraft();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final processingState = ref.watch(receiptProcessingControllerProvider);
     final preparedImage = processingState.asData?.value;
-    final isPreparing = processingState.isLoading;
     final extractionState = ref.watch(receiptExtractionControllerProvider);
+    final isPreparing = processingState.isLoading;
     final isExtracting = extractionState.isLoading;
     final isBusy = isPreparing || isExtracting;
 
@@ -48,7 +179,6 @@ class ReceiptCaptureScreen extends ConsumerWidget {
         }
 
         final message = error.toString().replaceFirst('FormatException: ', '');
-
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(message)));
@@ -62,143 +192,152 @@ class ReceiptCaptureScreen extends ConsumerWidget {
       final error = next.asError?.error;
 
       if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'The receipt could not be processed. '
-              'Please try again or enter the expense manually.',
-            ),
-          ),
-        );
+        await _showProcessingFailureDialog(context);
         return;
       }
 
       final draft = next.asData?.value;
 
       if (draft != null && context.mounted) {
-        // Open the review screen after the receipt is processed successfully
         final confirmedDraft = await context.push<ReceiptDraft>(
           AppRoutes.reviewReceipt,
           extra: draft,
         );
 
         if (confirmedDraft != null && context.mounted) {
-          // Return the confirmed receipt to the expense form.
           Navigator.of(context).pop(confirmedDraft);
         }
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scan receipt')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'Choose a receipt image',
-              style: Theme.of(context).textTheme.headlineSmall,
+    return AppPageScaffold(
+      title: 'Scan receipt',
+      onBack: () => context.pop(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(27, 17, 27, 48),
+        children: [
+          Text(
+            preparedImage == null ? 'Snap it, track it!' : 'Selected image',
+            style: const TextStyle(
+              color: AppColours.ink,
+              fontSize: 25,
+              letterSpacing: 1,
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Take a clear photo or select an existing image. '
-              'You will review all extracted information before saving.',
+          ),
+          const SizedBox(height: 2),
+          Text(
+            preparedImage == null
+                ? 'Take a clear photo or upload a receipt from your gallery'
+                : 'Make sure the receipt is clear and total amount is visible',
+            style: const TextStyle(
+              color: AppColours.ink,
+              fontSize: 20,
+              letterSpacing: 0.5,
+              height: 1.25,
             ),
-            const SizedBox(height: 20),
-            if (preparedImage == null)
-              Container(
-                height: 260,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.receipt_long_outlined, size: 64),
-                      SizedBox(height: 12),
-                      Text('No receipt selected'),
-                    ],
-                  ),
-                ),
-              )
-            else
-              _ReceiptPreview(image: preparedImage),
-            const SizedBox(height: 20),
+          ),
+          const SizedBox(height: 25),
+          if (preparedImage == null) ...[
+            const _EmptyReceiptPreview(),
+            const SizedBox(height: 30),
             FilledButton.icon(
               onPressed: isBusy
                   ? null
                   : () => _selectImage(ref, ReceiptImageSource.camera),
-              icon: const Icon(Icons.camera_alt_outlined),
+              style: AppStyles.primaryActionButton,
+              icon: const Icon(Icons.camera_alt_outlined, size: 19),
               label: const Text('Take receipt photo'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: isBusy
                   ? null
                   : () => _selectImage(ref, ReceiptImageSource.gallery),
-              icon: const Icon(Icons.photo_library_outlined),
+              style: AppStyles.neutralActionButton,
+              icon: const Icon(Icons.photo_library_outlined, size: 19),
               label: const Text('Choose from gallery'),
             ),
-            if (preparedImage != null) ...[
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: isBusy
-                    ? null
-                    : () => _processReceipt(ref, preparedImage),
-                icon: isExtracting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.auto_awesome_outlined),
-                label: Text(
-                  isExtracting ? 'Processing receipt...' : 'Process receipt',
-                ),
+          ] else ...[
+            _ReceiptPreview(image: preparedImage),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: isBusy
+                  ? null
+                  : () => _processReceipt(ref, preparedImage),
+              style: AppStyles.primaryActionButton,
+              icon: isExtracting
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(
+                        color: AppColours.ink,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.auto_awesome_outlined, size: 18),
+              label: Text(
+                isExtracting ? 'Processing receipt...' : 'Process receipt',
               ),
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: isBusy
-                    ? null
-                    : () {
-                        ref
-                            .read(receiptProcessingControllerProvider.notifier)
-                            .clearImage();
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : () => _removeImage(ref),
+              style: AppStyles.neutralActionButton,
+              icon: const Icon(Icons.close, size: 17),
+              label: const Text('Remove image'),
+            ),
+          ],
+          if (isPreparing) ...[
+            const SizedBox(height: 20),
+            const Center(
+              child: Column(
+                children: [
+                  CircularProgressIndicator(color: AppColours.ink),
+                  SizedBox(height: 10),
+                  Text(
+                    'Preparing receipt image...',
+                    style: TextStyle(
+                      color: AppColours.ink,
+                      fontSize: 18,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
-                        ref
-                            .read(receiptExtractionControllerProvider.notifier)
-                            .clearDraft();
-                      },
-                icon: const Icon(Icons.close),
-                label: const Text('Remove image'),
+class _EmptyReceiptPreview extends StatelessWidget {
+  const _EmptyReceiptPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 230,
+      decoration: BoxDecoration(
+        color: AppColours.background,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.receipt_long_outlined, color: AppColours.ink, size: 58),
+            SizedBox(height: 14),
+            Text(
+              'No receipt selected',
+              style: TextStyle(
+                color: AppColours.ink,
+                fontSize: 20,
+                letterSpacing: 0.75,
               ),
-            ],
-            if (isPreparing) ...[
-              const SizedBox(height: 20),
-              const Center(
-                child: Column(
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 12),
-                    Text('Preparing receipt image...'),
-                  ],
-                ),
-              ),
-            ],
-            if (isExtracting) ...[
-              const SizedBox(height: 20),
-              const Center(
-                child: Column(
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 12),
-                    Text('Extracting receipt information...'),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ],
         ),
       ),
@@ -218,20 +357,27 @@ class _ReceiptPreview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.memory(
-            image.bytes,
-            width: double.infinity,
-            height: 320,
-            fit: BoxFit.contain,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 310),
+            child: Image.memory(
+              image.bytes,
+              width: double.infinity,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              semanticLabel: 'Selected receipt image',
+            ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         Text(
-          '${image.width} x ${image.height} pixels'
-          ' - ${sizeKilobytes.toStringAsFixed(1)} KB',
-          style: Theme.of(context).textTheme.bodySmall,
+          '${image.width} x ${image.height} pixels - ${sizeKilobytes.toStringAsFixed(1)} KB',
+          softWrap: true,
+          style: const TextStyle(
+            color: AppColours.ink,
+            fontSize: 18,
+            letterSpacing: 0.5,
+          ),
         ),
       ],
     );

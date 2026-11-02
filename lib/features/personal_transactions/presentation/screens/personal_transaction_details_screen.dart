@@ -9,12 +9,13 @@ import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
 import '../extensions/personal_transaction_display_extensions.dart';
 import '../icons/transaction_category_icons.dart';
-import '../../domain/entities/personal_receipt_details.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../../../core/presentation/widgets/app_detail_row.dart';
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
+import '../../../receipt_processing/presentation/widgets/receipt_breakdown_card.dart';
 
 class PersonalTransactionDetailsScreen extends ConsumerWidget {
   const PersonalTransactionDetailsScreen({
@@ -43,27 +44,13 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
   }
 
   Future<void> _deleteTransaction(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppConfirmationDialog(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete transaction?'),
-          content: const Text('This transaction will be permanently removed.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Keep'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+      title: 'Delete transaction?',
+      message: 'This transaction will be permanently removed.',
     );
 
-    if (confirmed != true || !context.mounted) {
+    if (!confirmed || !context.mounted) {
       return;
     }
 
@@ -120,7 +107,23 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
           ),
           if (receiptDetails != null) ...[
             const SizedBox(height: 14),
-            _ReceiptBreakdownCard(details: receiptDetails),
+            ReceiptBreakdownCard(
+              merchantName: receiptDetails.merchantName,
+              items: receiptDetails.items.map(
+                (item) {
+                  return ReceiptBreakdownItem(
+                    name: item.name,
+                    quantity: item.quantity,
+                    unitAmountMinor: item.unitAmountMinor,
+                    subtotalMinor: item.subtotalMinor,
+                    categoryName: PredefinedTransactionCategories.nameFor(item.categoryId),
+                  );
+                },
+              ).toList(growable: false),
+              subtotalMinor: receiptDetails.subtotalMinor,
+              taxMinor: receiptDetails.taxMinor,
+              serviceChargeMinor: receiptDetails.serviceChargeMinor,
+            ),
           ],
           const SizedBox(height: 34),
           FilledButton.icon(
@@ -295,97 +298,6 @@ class _TransactionInformationCard extends StatelessWidget {
             label: 'Notes',
             value: transaction.note ?? 'No notes',
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReceiptBreakdownCard extends StatelessWidget {
-  const _ReceiptBreakdownCard({required this.details});
-
-  final PersonalReceiptDetails details;
-
-  String _formatMoney(int amountMinor) {
-    return 'RM ${(amountMinor / 100).toStringAsFixed(2)}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final totalMinor =
-        details.subtotalMinor + details.taxMinor + details.serviceChargeMinor;
-
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.receipt_long_outlined),
-        title: const Text('Receipt breakdown'),
-        subtitle: Text(details.merchantName),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          ...details.items.map(
-            (item) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(item.name),
-              subtitle: Text(
-                '${item.quantity} x '
-                '${_formatMoney(item.unitAmountMinor)}\n'
-                '${PredefinedTransactionCategories.nameFor(item.categoryId)}',
-              ),
-              isThreeLine: true,
-              trailing: ResponsiveAmountText(
-                amount: _formatMoney(item.subtotalMinor),
-                maximumWidth: 110,
-              ),
-            ),
-          ),
-          const Divider(),
-          _ReceiptAmountRow(
-            label: 'Subtotal',
-            value: _formatMoney(details.subtotalMinor),
-          ),
-          _ReceiptAmountRow(
-            label: 'Tax',
-            value: _formatMoney(details.taxMinor),
-          ),
-          _ReceiptAmountRow(
-            label: 'Service charge',
-            value: _formatMoney(details.serviceChargeMinor),
-          ),
-          const Divider(),
-          _ReceiptAmountRow(
-            label: 'Total',
-            value: _formatMoney(totalMinor),
-            emphasised: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReceiptAmountRow extends StatelessWidget {
-  const _ReceiptAmountRow({
-    required this.label,
-    required this.value,
-    this.emphasised = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasised;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = emphasised
-        ? Theme.of(context).textTheme.titleMedium
-        : Theme.of(context).textTheme.bodyMedium;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
         ],
       ),
     );

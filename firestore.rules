@@ -182,7 +182,10 @@ service cloud.firestore {
         && (
           (
             request.resource.data.source == 'manual'
-            && request.resource.data.receiptDetails == null
+            && (
+              request.resource.data.receiptDetails == null
+              || hasValidPersonalReceiptDetails()
+            )
           )
           ||
           (

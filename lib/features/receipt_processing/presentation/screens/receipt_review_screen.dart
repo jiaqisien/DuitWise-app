@@ -2,14 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/app_colours.dart';
+import '../../../../app/app_styles.dart';
+import '../../../../core/domain/constants/money_limits.dart';
 import '../../../../core/presentation/formatters/money_input_parser.dart';
+import '../../../../core/presentation/widgets/app_date_form_field.dart';
+import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
+import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/receipt_form_panel.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../domain/entities/receipt_draft.dart';
 import '../../domain/entities/receipt_line_item.dart';
 import '../../domain/services/receipt_draft_validator.dart';
 import '../widgets/receipt_line_item_dialog.dart';
-import '../../../../core/domain/constants/money_limits.dart';
-import '../../../../core/presentation/widgets/responsive_amount_text.dart';
+
+const _fieldTextStyle = TextStyle(
+  fontFamily: 'Farsan',
+  color: AppColours.ink,
+  fontSize: 18,
+  letterSpacing: 0.5,
+);
 
 class ReceiptReviewScreen extends StatefulWidget {
   const ReceiptReviewScreen({required this.draft, super.key});
@@ -70,6 +83,10 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
 
   String _formatMoney(int amountMinor) {
     return 'RM ${(amountMinor / 100).toStringAsFixed(2)}';
+  }
+
+  String _formatDate(DateTime date) {
+    return DateFormat('dd/MM/yyyy').format(date);
   }
 
   int get _subtotalMinor {
@@ -136,9 +153,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
   Future<void> _addItem() async {
     final item = await showDialog<ReceiptLineItem>(
       context: context,
-      builder: (dialogContext) {
-        return const ReceiptLineItemDialog();
-      },
+      builder: (dialogContext) => const ReceiptLineItemDialog(),
     );
 
     if (item != null) {
@@ -170,7 +185,6 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
   }
 
   ReceiptDraft _buildCorrectedDraft() {
-    // The subtotal and total are recalculated from the corrected values.
     return ReceiptDraft(
       merchantName: _merchantController.text.trim(),
       transactionDate: _transactionDate,
@@ -181,39 +195,56 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
       totalMinor: _totalMinor,
       currency: 'MYR',
       categoryId: _categoryId,
-      aiAssisted: true,
+      aiAssisted: widget.draft.aiAssisted,
     );
   }
 
   Future<void> _confirmReceipt() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
+    final formIsValid = _formKey.currentState!.validate();
     final correctedDraft = _buildCorrectedDraft();
     final errors = ReceiptDraftValidator.validate(correctedDraft);
+
+    if (!formIsValid && errors.isEmpty) {
+      errors.add('Check the highlighted fields.');
+    }
 
     if (errors.isNotEmpty) {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Text('Check receipt information'),
+            backgroundColor: AppColours.paleYellow,
+            shape: RoundedRectangleBorder(
+              side: const BorderSide(color: AppColours.ink, width: 1),
+              borderRadius: BorderRadius.circular(19),
+            ),
+            title: const Text(
+              'Check receipt information',
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 25,
+              ),
+            ),
             content: SizedBox(
-              width: 420,
+              width: 320,
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: errors.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
-                  return Text('• ${errors[index]}');
+                  return Text('• ${errors[index]}', style: _fieldTextStyle);
                 },
               ),
             ),
             actions: [
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Review'),
+              SizedBox(
+                width: 100,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  style: AppStyles.primaryActionButton,
+                  child: const Text('Review'),
+                ),
               ),
             ],
           );
@@ -223,7 +254,6 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
     }
 
     if (mounted) {
-      // Return the user-confirmed receipt to the previous screen.
       Navigator.of(context).pop(correctedDraft);
     }
   }
@@ -232,213 +262,353 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
   Widget build(BuildContext context) {
     final dateText = _transactionDate == null
         ? 'Select transaction date'
-        : DateFormat('dd MMM yyyy').format(_transactionDate!);
+        : _formatDate(_transactionDate!);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Review receipt')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const Text(
-                'Check the extracted information and correct any '
-                'inaccurate details before confirming the receipt.',
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _merchantController,
-                decoration: const InputDecoration(
-                  labelText: 'Merchant name',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateMerchant,
-              ),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: _selectDate,
-                borderRadius: BorderRadius.circular(4),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Transaction date',
-                    border: OutlineInputBorder(),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(dateText)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _categoryId,
-                decoration: const InputDecoration(
-                  labelText: 'Expense category',
-                  border: OutlineInputBorder(),
-                ),
-                items: PredefinedTransactionCategories.expenses
-                    .map(
-                      (category) => DropdownMenuItem(
-                        value: category.id,
-                        child: Text(category.name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (categoryId) {
-                  if (categoryId != null) {
-                    setState(() {
-                      _categoryId = categoryId;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              Row(
+    return AppPageScaffold(
+      title: 'Expense details',
+      onBack: () => Navigator.of(context).pop(),
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 25, 24, 40),
+          children: [
+            ReceiptFormPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
+                  const Padding(
+                    padding: EdgeInsets.only(left: 8),
                     child: Text(
-                      'Receipt items',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: _addItem,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add item'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_lineItems.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'No items were detected. Add at least one item '
-                      'before confirming the receipt.',
-                    ),
-                  ),
-                )
-              else
-                ...List.generate(_lineItems.length, (index) {
-                  final item = _lineItems[index];
-                  final categoryName = PredefinedTransactionCategories.nameFor(
-                    item.categoryId,
-                  );
-
-                  return Card(
-                    child: ListTile(
-                      title: Text(item.name),
-                      subtitle: Text(
-                        '${item.quantity} x '
-                        '${_formatMoney(item.unitAmountMinor)}\n'
-                        '$categoryName',
-                      ),
-                      isThreeLine: true,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ResponsiveAmountText(
-                            amount: _formatMoney(item.subtotalMinor),
-                            maximumWidth: 100,
-                          ),
-                          IconButton(
-                            onPressed: () => _editItem(index),
-                            tooltip: 'Edit item',
-                            icon: const Icon(Icons.edit_outlined),
-                          ),
-                          IconButton(
-                            onPressed: () => _removeItem(index),
-                            tooltip: 'Remove item',
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ],
+                      'Transaction information',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 25,
+                        letterSpacing: 0.75,
                       ),
                     ),
-                  );
-                }),
-              const SizedBox(height: 24),
-              Text(
-                'Amount summary',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              _AmountRow(
-                label: 'Subtotal',
-                value: _formatMoney(_subtotalMinor),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _taxController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Tax',
-                  prefixText: 'RM ',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateAdditionalAmount,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _serviceChargeController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Service charge',
-                  prefixText: 'RM ',
-                  border: OutlineInputBorder(),
-                ),
-                validator: _validateAdditionalAmount,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 16),
-              _AmountRow(
-                label: 'Total',
-                value: _formatMoney(_totalMinor),
-                emphasised: true,
-              ),
-              const SizedBox(height: 20),
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  const SizedBox(height: 16),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _merchantController,
+                      style: _fieldTextStyle,
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Merchant name',
+                      ),
+                      validator: _validateMerchant,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppDateFormField(
+                    title: 'Transaction date',
+                    value: dateText,
+                    onTap: _selectDate,
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _categoryId,
+                      isExpanded: true,
+                      menuMaxHeight: 220,
+                      style: _fieldTextStyle,
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Expense category',
+                      ),
+                      items: PredefinedTransactionCategories.expenses.map((
+                        category,
+                      ) {
+                        return DropdownMenuItem(
+                          value: category.id,
+                          child: Text(
+                            category.name,
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              fontSize: 18,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (categoryId) {
+                        if (categoryId != null) {
+                          setState(() {
+                            _categoryId = categoryId;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  Row(
                     children: [
-                      Icon(Icons.auto_awesome_outlined),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'This information was extracted with AI. '
-                          'Please verify it before saving.',
+                      const Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(left: 8),
+                          child: Text(
+                            'Expense items',
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 20,
+                              letterSpacing: 0.75,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 115,
+                        child: OutlinedButton.icon(
+                          onPressed: _addItem,
+                          style: AppStyles.primaryActionButton,
+                          icon: const Icon(Icons.add, size: 17),
+                          label: const Text('Add item'),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  if (_lineItems.isEmpty)
+                    const _EmptyReceiptItems()
+                  else
+                    ...List.generate(_lineItems.length, (index) {
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: index == _lineItems.length - 1 ? 0 : 12,
+                        ),
+                        child: _ReceiptItemCard(
+                          item: _lineItems[index],
+                          onEdit: () => _editItem(index),
+                          onDelete: () => _removeItem(index),
+                        ),
+                      );
+                    }),
+                  const SizedBox(height: 30),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: Text(
+                      'Amount summary',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 20,
+                        letterSpacing: 0.75,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _AmountRow(
+                    label: 'Subtotal',
+                    value: _formatMoney(_subtotalMinor),
+                  ),
+                  const SizedBox(height: 20),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _taxController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: _fieldTextStyle,
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Tax',
+                        prefixText: 'RM ',
+                      ),
+                      validator: _validateAdditionalAmount,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _serviceChargeController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: _fieldTextStyle,
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Service charge',
+                        prefixText: 'RM ',
+                      ),
+                      validator: _validateAdditionalAmount,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+                  _AmountRow(
+                    label: 'Total',
+                    value: _formatMoney(_totalMinor),
+                    emphasised: true,
+                  ),
+                  if (widget.draft.aiAssisted) ...[
+                    const SizedBox(height: 20),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_outlined,
+                            color: AppColours.chartAmber,
+                            size: 19,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'This information was extracted with AI. Please verify it before saving.',
+                              softWrap: true,
+                              style: _fieldTextStyle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 36),
+                  FilledButton.icon(
+                    onPressed: _confirmReceipt,
+                    style: AppStyles.primaryActionButton,
+                    icon: const Icon(Icons.check, size: 17),
+                    label: const Text('Save item details'),
+                  ),
+                  const SizedBox(height: 26),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyReceiptItems extends StatelessWidget {
+  const _EmptyReceiptItems();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColours.white,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.receipt_long_outlined, color: AppColours.ink, size: 22),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'No items added. Add at least one item before confirming the receipt.',
+              softWrap: true,
+              style: _fieldTextStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptItemCard extends StatelessWidget {
+  const _ReceiptItemCard({
+    required this.item,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final ReceiptLineItem item;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  String _formatMoney(int amountMinor) {
+    return 'RM ${(amountMinor / 100).toStringAsFixed(2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categoryName = PredefinedTransactionCategories.nameFor(
+      item.categoryId,
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+      decoration: AppStyles.outlinedSurface(color: AppColours.white),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.name,
+            softWrap: true,
+            style: const TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.ink,
+              fontSize: 18,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '${item.quantity} × ${_formatMoney(item.unitAmountMinor)}',
+            style: _fieldTextStyle,
+          ),
+          Text(
+            categoryName,
+            softWrap: true,
+            style: const TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.mutedText,
+              fontSize: 15,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: ResponsiveAmountText(
+                  amount: _formatMoney(item.subtotalMinor),
+                  maximumWidth: 140,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 18,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _confirmReceipt,
-                icon: const Icon(Icons.check),
-                label: const Text('Confirm receipt'),
+              IconButton(
+                onPressed: onEdit,
+                tooltip: 'Edit item',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  color: AppColours.ink,
+                  size: 19,
+                ),
+              ),
+              IconButton(
+                onPressed: onDelete,
+                tooltip: 'Remove item',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: AppColours.deleteRed,
+                  size: 19,
+                ),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -457,15 +627,40 @@ class _AmountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = emphasised
-        ? Theme.of(context).textTheme.titleMedium
-        : Theme.of(context).textTheme.bodyLarge;
+    final fontSize = emphasised ? 20.0 : 18.0;
 
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: style)),
-        ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: emphasised ? AppColours.healthyGreen : AppColours.white,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: fontSize,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          ResponsiveAmountText(
+            amount: value,
+            maximumWidth: 150,
+            style: TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.ink,
+              fontSize: fontSize,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
