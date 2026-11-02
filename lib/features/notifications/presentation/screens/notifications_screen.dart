@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
 import '../../../budgets/application/budget_providers.dart';
+import '../../../recurring_expenses/application/recurring_expense_providers.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({required this.onBack, super.key});
@@ -34,6 +35,42 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       final referenceType = notification.referenceType;
 
       if (referenceType == null) {
+        return;
+      }
+
+      if (referenceType == 'recurring_expense') {
+        final recurringExpenseId = notification.referenceId;
+
+        if (recurringExpenseId == null || recurringExpenseId.isEmpty) {
+          _showMessage(
+            'This notification does not contain a recurring expense reference.',
+          );
+          return;
+        }
+
+        final recurringExpense = await ref
+            .read(getRecurringExpenseProvider)
+            .call(
+              ownerId: notification.ownerId,
+              recurringExpenseId: recurringExpenseId,
+            );
+
+        if (!mounted) {
+          return;
+        }
+
+        if (recurringExpense == null) {
+          _showMessage(
+            'The related recurring expense is no longer available.',
+          );
+          return;
+        }
+
+        await context.push(
+          AppRoutes.recurringExpenseDetails,
+          extra: recurringExpense,
+        );
+
         return;
       }
 

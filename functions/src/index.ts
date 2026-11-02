@@ -16,3 +16,7 @@ export {
 export {
   processReceipt,
 } from "./receipt/process_receipt";
+
+export {
+  sendRecurringExpenseReminders,
+} from "./recurring/send_recurring_expense_reminders";
