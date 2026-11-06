@@ -20,9 +20,7 @@ abstract final class GroupMemberMapper {
     final data = document.data();
 
     if (data == null) {
-      throw StateError(
-        'Group member ${document.id} does not contain data.',
-      );
+      throw StateError('Group member ${document.id} does not contain data.');
     }
 
     return GroupMember(

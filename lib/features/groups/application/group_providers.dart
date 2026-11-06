@@ -13,15 +13,11 @@ import 'use_cases/watch_group_members.dart';
 import 'use_cases/watch_user_groups.dart';
 
 final groupDataSourceProvider = Provider<FirestoreGroupDataSource>((ref) {
-  return FirestoreGroupDataSource(
-    ref.watch(firebaseFirestoreProvider),
-  );
+  return FirestoreGroupDataSource(ref.watch(firebaseFirestoreProvider));
 });
 
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
-  return FirestoreGroupRepository(
-    ref.watch(groupDataSourceProvider),
-  );
+  return FirestoreGroupRepository(ref.watch(groupDataSourceProvider));
 });
 
 final createGroupProvider = Provider<CreateGroup>((ref) {
@@ -40,24 +36,19 @@ final watchGroupMembersProvider = Provider<WatchGroupMembers>((ref) {
   return WatchGroupMembers(ref.watch(groupRepositoryProvider));
 });
 
-final userGroupsProvider =
-    StreamProvider.autoDispose<List<ExpenseGroup>>((ref) {
-      final authenticatedUser = ref.watch(
-        authenticationStateProvider,
-      ).value;
+final userGroupsProvider = StreamProvider.autoDispose<List<ExpenseGroup>>((
+  ref,
+) {
+  final authenticatedUser = ref.watch(authenticationStateProvider).value;
 
-      if (authenticatedUser == null) {
-        return const Stream<List<ExpenseGroup>>.empty();
-      }
+  if (authenticatedUser == null) {
+    return const Stream<List<ExpenseGroup>>.empty();
+  }
 
-      return ref.watch(watchUserGroupsProvider)(
-        userId: authenticatedUser.uid,
-      );
-    });
+  return ref.watch(watchUserGroupsProvider)(userId: authenticatedUser.uid);
+});
 
 final groupMembersProvider = StreamProvider.autoDispose
     .family<List<GroupMember>, String>((ref, groupId) {
-      return ref.watch(watchGroupMembersProvider)(
-        groupId: groupId,
-      );
+      return ref.watch(watchGroupMembersProvider)(groupId: groupId);
     });

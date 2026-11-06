@@ -8,21 +8,16 @@ import '../domain/entities/group_enums.dart';
 import '../domain/entities/group_member.dart';
 import 'group_providers.dart';
 
-final groupControllerProvider =
-    AsyncNotifierProvider<GroupController, void>(
-      GroupController.new,
-    );
+final groupControllerProvider = AsyncNotifierProvider<GroupController, void>(
+  GroupController.new,
+);
 
 class GroupController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<bool> createGroup({
-    required String name,
-  }) async {
-    final authenticatedUser = ref.read(
-      authenticationStateProvider,
-    ).value;
+  Future<bool> createGroup({required String name}) async {
+    final authenticatedUser = ref.read(authenticationStateProvider).value;
 
     if (authenticatedUser == null) {
       state = AsyncError(

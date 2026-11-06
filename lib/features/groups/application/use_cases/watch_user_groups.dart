@@ -6,9 +6,7 @@ class WatchUserGroups {
 
   final GroupRepository _repository;
 
-  Stream<List<ExpenseGroup>> call({
-    required String userId,
-  }) {
+  Stream<List<ExpenseGroup>> call({required String userId}) {
     return _repository.watchUserGroups(userId: userId);
   }
 }

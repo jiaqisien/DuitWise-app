@@ -6,9 +6,7 @@ class WatchGroupMembers {
 
   final GroupRepository _repository;
 
-  Stream<List<GroupMember>> call({
-    required String groupId,
-  }) {
+  Stream<List<GroupMember>> call({required String groupId}) {
     return _repository.watchGroupMembers(groupId: groupId);
   }
 }

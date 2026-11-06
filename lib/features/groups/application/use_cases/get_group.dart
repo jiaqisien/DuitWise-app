@@ -6,9 +6,7 @@ class GetGroup {
 
   final GroupRepository _repository;
 
-  Future<ExpenseGroup?> call({
-    required String groupId,
-  }) {
+  Future<ExpenseGroup?> call({required String groupId}) {
     return _repository.getGroup(groupId: groupId);
   }
 }

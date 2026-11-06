@@ -14,9 +14,7 @@ class FirestoreGroupDataSource {
     return _firestore.collection('groups');
   }
 
-  Stream<List<ExpenseGroup>> watchUserGroups({
-    required String userId,
-  }) {
+  Stream<List<ExpenseGroup>> watchUserGroups({required String userId}) {
     return _firestore
         .collectionGroup('members')
         .where('userId', isEqualTo: userId)
@@ -25,8 +23,7 @@ class FirestoreGroupDataSource {
         .asyncMap((membershipSnapshot) async {
           final groupDocuments = await Future.wait(
             membershipSnapshot.docs.map((membershipDocument) async {
-              final groupReference =
-                  membershipDocument.reference.parent.parent;
+              final groupReference = membershipDocument.reference.parent.parent;
 
               if (groupReference == null) {
                 return null;
@@ -45,11 +42,9 @@ class FirestoreGroupDataSource {
 
           groups.sort((first, second) {
             final firstDate =
-                first.createdAt ??
-                DateTime.fromMillisecondsSinceEpoch(0);
+                first.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
             final secondDate =
-                second.createdAt ??
-                DateTime.fromMillisecondsSinceEpoch(0);
+                second.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
             return secondDate.compareTo(firstDate);
           });
@@ -58,9 +53,7 @@ class FirestoreGroupDataSource {
         });
   }
 
-  Future<ExpenseGroup?> getGroup({
-    required String groupId,
-  }) async {
+  Future<ExpenseGroup?> getGroup({required String groupId}) async {
     final document = await _groups.doc(groupId).get();
 
     if (!document.exists) {
@@ -70,18 +63,15 @@ class FirestoreGroupDataSource {
     return ExpenseGroupMapper.fromFirestore(document);
   }
 
-  Stream<List<GroupMember>> watchGroupMembers({
-    required String groupId,
-  }) {
+  Stream<List<GroupMember>> watchGroupMembers({required String groupId}) {
     return _groups
         .doc(groupId)
         .collection('members')
         .orderBy('joinedAt')
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs
-              .map(GroupMemberMapper.fromFirestore)
-              .toList(),
+          (snapshot) =>
+              snapshot.docs.map(GroupMemberMapper.fromFirestore).toList(),
         );
   }
 

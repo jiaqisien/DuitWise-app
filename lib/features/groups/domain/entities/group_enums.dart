@@ -1,15 +1,5 @@
-enum GroupStatus {
-  active,
-  archived,
-}
+enum GroupStatus { active, archived }
 
-enum GroupMemberRole {
-  owner,
-  member,
-}
+enum GroupMemberRole { owner, member }
 
-enum GroupMemberStatus {
-  pending,
-  active,
-  removed,
-}
+enum GroupMemberStatus { pending, active, removed }

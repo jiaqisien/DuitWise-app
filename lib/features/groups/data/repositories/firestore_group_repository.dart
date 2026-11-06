@@ -9,23 +9,17 @@ class FirestoreGroupRepository implements GroupRepository {
   final FirestoreGroupDataSource _dataSource;
 
   @override
-  Stream<List<ExpenseGroup>> watchUserGroups({
-    required String userId,
-  }) {
+  Stream<List<ExpenseGroup>> watchUserGroups({required String userId}) {
     return _dataSource.watchUserGroups(userId: userId);
   }
 
   @override
-  Future<ExpenseGroup?> getGroup({
-    required String groupId,
-  }) {
+  Future<ExpenseGroup?> getGroup({required String groupId}) {
     return _dataSource.getGroup(groupId: groupId);
   }
 
   @override
-  Stream<List<GroupMember>> watchGroupMembers({
-    required String groupId,
-  }) {
+  Stream<List<GroupMember>> watchGroupMembers({required String groupId}) {
     return _dataSource.watchGroupMembers(groupId: groupId);
   }
 
