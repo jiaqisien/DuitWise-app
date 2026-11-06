@@ -393,6 +393,80 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+    function isActiveGroupMember(groupId) {
+      return isSignedIn()
+        && exists(
+          /databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)
+        ).data.status == 'active';
+    }
+
+    function isGroupOwnerAfterWrite(groupId) {
+      return isSignedIn()
+        && getAfter(
+          /databases/$(database)/documents/groups/$(groupId)
+        ).data.ownerId == request.auth.uid;
+    }
+
+    function hasValidGroupFields(groupId) {
+      return request.resource.data.keys().hasOnly([
+          'groupId',
+          'ownerId',
+          'name',
+          'defaultCurrency',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'groupId',
+          'ownerId',
+          'name',
+          'defaultCurrency',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.groupId == groupId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.defaultCurrency == 'MYR'
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function hasValidGroupMemberFields(groupId, userId) {
+      return request.resource.data.keys().hasOnly([
+          'groupId',
+          'userId',
+          'displayNameSnapshot',
+          'role',
+          'status',
+          'joinedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'groupId',
+          'userId',
+          'displayNameSnapshot',
+          'role',
+          'status',
+          'joinedAt'
+        ])
+        && request.resource.data.groupId == groupId
+        && request.resource.data.userId == userId
+        && request.resource.data.displayNameSnapshot is string
+        && request.resource.data.displayNameSnapshot.size() > 0
+        && request.resource.data.displayNameSnapshot.size() <= 100
+        && request.resource.data.role in ['owner', 'member']
+        && request.resource.data.status in ['pending', 'active', 'removed']
+        && request.resource.data.joinedAt == request.time;
+    }
+
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
         && hasValidUserProfileFields(uid);
@@ -548,6 +622,33 @@ service cloud.firestore {
         allow delete: if false;
       }
     }
+
+    match /groups/{groupId} {
+      allow read: if isActiveGroupMember(groupId);
+
+      allow create: if isSignedIn()
+        && hasValidGroupFields(groupId);
+
+      allow update, delete: if false;
+
+      match /members/{userId} {
+        allow read: if isSignedIn()
+          && (
+            resource.data.userId == request.auth.uid
+            || isActiveGroupMember(groupId)
+          );
+
+        allow create: if isSignedIn()
+          && userId == request.auth.uid
+          && request.resource.data.role == 'owner'
+          && request.resource.data.status == 'active'
+          && hasValidGroupMemberFields(groupId, userId)
+          && isGroupOwnerAfterWrite(groupId);
+
+        allow update, delete: if false;
+      }
+    }
+    
     match /{document=**} {
       allow read, write: if false;
     }
