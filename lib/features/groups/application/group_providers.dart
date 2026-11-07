@@ -36,16 +36,22 @@ final watchGroupMembersProvider = Provider<WatchGroupMembers>((ref) {
   return WatchGroupMembers(ref.watch(groupRepositoryProvider));
 });
 
-final userGroupsProvider = StreamProvider.autoDispose<List<ExpenseGroup>>((
-  ref,
-) {
-  final authenticatedUser = ref.watch(authenticationStateProvider).value;
+final userGroupsProvider = StreamProvider.autoDispose<List<ExpenseGroup>>((ref) {
+  final authenticationState = ref.watch(authenticationStateProvider);
 
-  if (authenticatedUser == null) {
-    return const Stream<List<ExpenseGroup>>.empty();
-  }
+  return authenticationState.when(
+    loading: () => Stream.value(const <ExpenseGroup>[]),
+    error: (error, stackTrace) => Stream.error(error, stackTrace),
+    data: (authenticatedUser) {
+      if (authenticatedUser == null) {
+        return Stream.value(const <ExpenseGroup>[]);
+      }
 
-  return ref.watch(watchUserGroupsProvider)(userId: authenticatedUser.uid);
+      return ref.watch(watchUserGroupsProvider)(
+        userId: authenticatedUser.uid,
+      );
+    },
+  );
 });
 
 final groupMembersProvider = StreamProvider.autoDispose

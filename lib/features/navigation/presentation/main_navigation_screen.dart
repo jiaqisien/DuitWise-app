@@ -12,6 +12,7 @@ import '../../../core/domain/value_objects/money.dart';
 import '../../authentication/application/authentication_providers.dart';
 import '../../personal_transactions/application/personal_transaction_providers.dart';
 import '../../personal_transactions/domain/entities/personal_transaction_enums.dart';
+import '../../groups/presentation/screens/groups_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key, this.initialIndex = 0});
@@ -42,7 +43,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   List<Widget> get _pages => [
     const _PersonalPage(),
-    const _GroupsPage(),
+    const GroupsScreen(),
     NotificationsScreen(onBack: () => setState(() => _selectedIndex = 0)),
     const _ProfilePage(),
   ];
@@ -142,7 +143,7 @@ class _PersonalPage extends ConsumerWidget {
         children: [
           _PersonalHeader(displayName: displayName, balance: balance),
           Padding(
-            padding: const EdgeInsets.fromLTRB(33, 42, 33, 28),
+            padding: const EdgeInsets.fromLTRB(25, 42, 25, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -168,7 +169,7 @@ class _PersonalPage extends ConsumerWidget {
                         },
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: _FeatureCard(
                         title: 'Budgets',
@@ -196,7 +197,7 @@ class _PersonalPage extends ConsumerWidget {
                         },
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: _FeatureCard(
                         title: 'Reports',
@@ -298,8 +299,8 @@ class _PersonalHeader extends StatelessWidget {
           ),
           Positioned(
             top: topPadding + 178,
-            left: 33,
-            right: 33,
+            left: 25,
+            right: 25,
             child: _PersonalSummary(balance: balance),
           ),
         ],
@@ -356,67 +357,13 @@ class _PersonalSummary extends StatelessWidget {
                 amount: balance,
                 maximumWidth: 280,
                 alignment: Alignment.center,
-                style: const TextStyle(color: AppColours.ink, fontSize: 25, letterSpacing: 0.8),
+                style: const TextStyle(
+                  color: AppColours.ink,
+                  fontSize: 25,
+                  letterSpacing: 0.8,
+                ),
               ),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _GroupsPage extends StatelessWidget {
-  const _GroupsPage();
-
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature will be implemented in a later step.')),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('My groups', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 4),
-        Text(
-          'Create, join and manage shared-expense groups.',
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _showComingSoon(context, 'Group creation'),
-                icon: const Icon(Icons.group_add_outlined),
-                label: const Text('Create Group'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    _showComingSoon(context, 'Invitation acceptance'),
-                icon: const Icon(Icons.link),
-                label: const Text('Join Group'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                'You have not joined any groups yet.',
-                textAlign: TextAlign.center,
-              ),
-            ),
           ),
         ),
       ],
