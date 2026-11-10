@@ -417,6 +417,8 @@ service cloud.firestore {
           'name',
           'defaultCurrency',
           'status',
+          'memberCount',
+          'maximumMembers',
           'createdAt',
           'updatedAt'
         ])
@@ -426,6 +428,8 @@ service cloud.firestore {
           'name',
           'defaultCurrency',
           'status',
+          'memberCount',
+          'maximumMembers',
           'createdAt',
           'updatedAt'
         ])
@@ -436,6 +440,8 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 100
         && request.resource.data.defaultCurrency == 'MYR'
         && request.resource.data.status == 'active'
+        && request.resource.data.memberCount == 1
+        && request.resource.data.maximumMembers == 25
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
     }
@@ -648,7 +654,12 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
-    
+
+    match /{path=**}/members/{userId} {
+      allow read: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
