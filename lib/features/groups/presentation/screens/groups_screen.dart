@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/app_colours.dart';
@@ -10,10 +11,13 @@ import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
 import '../../application/group_controller.dart';
 import '../../application/group_providers.dart';
 import '../../domain/entities/expense_group.dart';
-
+import '../../application/group_invitation_controller.dart';
+import '../../../../core/presentation/widgets/app_section_header.dart';
 
 class GroupsScreen extends ConsumerWidget {
-  const GroupsScreen({super.key});
+  const GroupsScreen({required this.onBack, super.key});
+
+  final VoidCallback onBack;
 
   Future<void> _showCreateGroupDialog(
     BuildContext context,
@@ -40,10 +44,7 @@ class GroupsScreen extends ConsumerWidget {
                 const SnackBar(
                   content: Text(
                     'Group created successfully.',
-                    style: TextStyle(
-                      fontFamily: 'Farsan',
-                      fontSize: 18,
-                    ),
+                    style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
                   ),
                 ),
               );
@@ -53,18 +54,16 @@ class GroupsScreen extends ConsumerWidget {
       },
     );
   }
-    
 
-    
+  Future<void> _showJoinGroupDialog(BuildContext context, WidgetRef ref) async {
+    ref.read(groupInvitationControllerProvider.notifier).clearState();
 
-  void _showJoinGroupMessage(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Invitation acceptance will be added in the next step.',
-          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
-        ),
-      ),
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return const _JoinGroupDialog();
+      },
     );
   }
 
@@ -78,7 +77,7 @@ class GroupsScreen extends ConsumerWidget {
         child: Column(
           children: [
             const AppBrandHeader(),
-            const _PageTitle(),
+            AppSectionHeader(title: 'Groups', onBack: onBack),
             Expanded(
               child: RefreshIndicator(
                 color: AppColours.ink,
@@ -113,12 +112,9 @@ class GroupsScreen extends ConsumerWidget {
                           child: OutlinedButton.icon(
                             style: AppStyles.neutralActionButton,
                             onPressed: () {
-                              _showJoinGroupMessage(context);
+                              _showJoinGroupDialog(context, ref);
                             },
-                            icon: const Icon(
-                              Icons.link_rounded,
-                              size: 19,
-                            ),
+                            icon: const Icon(Icons.link_rounded, size: 19),
                             label: const Text('Join group'),
                           ),
                         ),
@@ -198,35 +194,6 @@ class GroupsScreen extends ConsumerWidget {
   }
 }
 
-class _PageTitle extends StatelessWidget {
-  const _PageTitle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColours.background,
-        border: Border(
-          top: BorderSide(color: AppColours.ink, width: 1),
-          bottom: BorderSide(color: AppColours.ink, width: 1),
-        ),
-      ),
-      alignment: Alignment.center,
-      child: const Text(
-        'Groups',
-        style: TextStyle(
-          fontFamily: 'Farsan',
-          color: AppColours.ink,
-          fontSize: 27,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-}
-
 class _Introduction extends StatelessWidget {
   const _Introduction();
 
@@ -291,19 +258,13 @@ class _AnimatedGroupCard extends StatelessWidget {
           ),
         );
       },
-      child: _GroupCard(
-        group: group,
-        onPressed: onPressed,
-      ),
+      child: _GroupCard(group: group, onPressed: onPressed),
     );
   }
 }
 
 class _GroupCard extends StatefulWidget {
-  const _GroupCard({
-    required this.group,
-    required this.onPressed,
-  });
+  const _GroupCard({required this.group, required this.onPressed});
 
   final ExpenseGroup group;
   final VoidCallback onPressed;
@@ -370,7 +331,7 @@ class _GroupCardState extends State<_GroupCard> {
                           style: const TextStyle(
                             fontFamily: 'Farsan',
                             color: AppColours.ink,
-                            fontSize:22,
+                            fontSize: 22,
                             height: 1,
                             letterSpacing: 0.6,
                           ),
@@ -461,25 +422,16 @@ class _EmptyGroups extends StatelessWidget {
       builder: (context, value, child) {
         return Transform.scale(
           scale: value,
-          child: Opacity(
-            opacity: value.clamp(0, 1),
-            child: child,
-          ),
+          child: Opacity(opacity: value.clamp(0, 1), child: child),
         );
       },
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(22, 28, 22, 27),
-        decoration: AppStyles.outlinedSurface(
-          color: AppColours.paleYellow,
-        ),
+        decoration: AppStyles.outlinedSurface(color: AppColours.paleYellow),
         child: const Column(
           children: [
-            Icon(
-              Icons.groups_outlined,
-              color: AppColours.ink,
-              size: 45,
-            ),
+            Icon(Icons.groups_outlined, color: AppColours.ink, size: 45),
             SizedBox(height: 8),
             Text(
               'No groups yet',
@@ -537,9 +489,7 @@ class _GroupError extends StatelessWidget {
     return Container(
       key: const ValueKey('group-error'),
       padding: const EdgeInsets.all(22),
-      decoration: AppStyles.outlinedSurface(
-        color: AppColours.paleYellow,
-      ),
+      decoration: AppStyles.outlinedSurface(color: AppColours.paleYellow),
       child: Column(
         children: [
           const Icon(
@@ -571,9 +521,7 @@ class _GroupError extends StatelessWidget {
 }
 
 class _CreateGroupDialog extends ConsumerStatefulWidget {
-  const _CreateGroupDialog({
-    required this.onCreate,
-  });
+  const _CreateGroupDialog({required this.onCreate});
 
   final Future<void> Function(String groupName) onCreate;
 
@@ -615,15 +563,22 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
   @override
   Widget build(BuildContext context) {
     final controllerState = ref.watch(groupControllerProvider);
+
     final isCreating = controllerState.isLoading;
+
+    if (controllerState.hasError) {
+      debugPrint('Create group error: ${controllerState.error}');
+
+      debugPrintStack(
+        label: 'Create group stack trace',
+        stackTrace: controllerState.stackTrace,
+      );
+    }
 
     return Dialog(
       backgroundColor: AppColours.paleYellow,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(
-          color: AppColours.ink,
-          width: 1,
-        ),
+        side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
@@ -699,9 +654,7 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
                   ),
                   decoration: AppStyles.formFieldDecoration(
                     labelText: 'Group name',
-                  ).copyWith(
-                    errorText: _errorText,
-                  ),
+                  ).copyWith(errorText: _errorText),
                 ),
               ),
               if (controllerState.hasError) ...[
@@ -729,17 +682,208 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
                           strokeWidth: 2,
                         ),
                       )
-                    : const Icon(
-                        Icons.group_add_outlined,
-                        size: 19,
-                      ),
-                label: Text(
-                  isCreating
-                      ? 'Creating...'
-                      : 'Create group',
-                ),
+                    : const Icon(Icons.group_add_outlined, size: 19),
+                label: Text(isCreating ? 'Creating...' : 'Create group'),
               ),
               const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JoinGroupDialog extends ConsumerStatefulWidget {
+  const _JoinGroupDialog();
+
+  @override
+  ConsumerState<_JoinGroupDialog> createState() {
+    return _JoinGroupDialogState();
+  }
+}
+
+class _JoinGroupDialogState extends ConsumerState<_JoinGroupDialog> {
+  final TextEditingController _codeController = TextEditingController();
+
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _joinGroup() async {
+    final enteredCode = _codeController.text.trim();
+    final compactCode = enteredCode.replaceAll(RegExp(r'[\s-]'), '');
+
+    if (compactCode.length != 8) {
+      setState(() {
+        _errorText = 'Enter a valid eight-character code.';
+      });
+
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+    });
+
+    final result = await ref
+        .read(groupInvitationControllerProvider.notifier)
+        .acceptInvitation(code: enteredCode);
+
+    if (!mounted || result == null) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    Navigator.of(context).pop();
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.alreadyMember
+              ? 'You are already a member of this group.'
+              : 'You joined the group successfully.',
+          style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invitationState = ref.watch(groupInvitationControllerProvider);
+
+    final isJoining = invitationState.isLoading;
+
+    if (invitationState.hasError) {
+      debugPrint('Join group error: ${invitationState.error}');
+
+      debugPrintStack(
+        label: 'Join group stack trace',
+        stackTrace: invitationState.stackTrace,
+      );
+    }
+
+    return Dialog(
+      backgroundColor: AppColours.paleYellow,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Join a group',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 28,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: isJoining
+                        ? null
+                        : () {
+                            Navigator.of(context).pop();
+                          },
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColours.ink,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Enter the invitation code shared by the group owner.',
+                softWrap: true,
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.mutedText,
+                  fontSize: 18,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 25),
+              AppFormFieldShadow(
+                child: TextField(
+                  controller: _codeController,
+                  enabled: !isJoining,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9-]')),
+                    LengthLimitingTextInputFormatter(9),
+                  ],
+                  onChanged: (_) {
+                    if (_errorText != null) {
+                      setState(() {
+                        _errorText = null;
+                      });
+                    }
+                  },
+                  onSubmitted: (_) {
+                    if (!isJoining) {
+                      _joinGroup();
+                    }
+                  },
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 20,
+                    letterSpacing: 2,
+                  ),
+                  decoration: AppStyles.formFieldDecoration(
+                    labelText: 'Invitation code',
+                  ).copyWith(hintText: 'ABCD-1234', errorText: _errorText),
+                ),
+              ),
+              if (invitationState.hasError) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Unable to join the group. Check the code and try again.',
+                  softWrap: true,
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.deleteRed,
+                    fontSize: 18,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                onPressed: isJoining ? null : _joinGroup,
+                style: AppStyles.primaryActionButton,
+                icon: isJoining
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          color: AppColours.ink,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.group_add_outlined, size: 18),
+                label: Text(isJoining ? 'Joining...' : 'Join group'),
+              ),
             ],
           ),
         ),

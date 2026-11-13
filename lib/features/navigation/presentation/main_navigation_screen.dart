@@ -43,8 +43,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   List<Widget> get _pages => [
     const _PersonalPage(),
-    const GroupsScreen(),
-    NotificationsScreen(onBack: () => setState(() => _selectedIndex = 0)),
+    GroupsScreen(
+      onBack: () {
+        setState(() {
+          _selectedIndex = 0;
+        });
+      },
+    ),
+    NotificationsScreen(
+      onBack: () {
+        setState(() {
+          _selectedIndex = 0;
+        });
+      },
+    ),
     const _ProfilePage(),
   ];
 

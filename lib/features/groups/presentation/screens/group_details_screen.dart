@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
+import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
 import '../../../../core/presentation/widgets/app_detail_row.dart';
+import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../authentication/application/authentication_providers.dart';
+import '../../application/group_invitation_controller.dart';
+import '../../application/group_invitation_providers.dart';
 import '../../application/group_providers.dart';
+import '../../domain/entities/created_group_invitation.dart';
 import '../../domain/entities/expense_group.dart';
-import '../../domain/entities/group_member.dart';
 import '../../domain/entities/group_enums.dart';
+import '../../domain/entities/group_invitation.dart';
+import '../../domain/entities/group_member.dart';
 
 class GroupDetailsScreen extends ConsumerWidget {
-  const GroupDetailsScreen({
-    required this.group,
-    super.key,
-  });
+  const GroupDetailsScreen({required this.group, super.key});
 
   final ExpenseGroup group;
 
@@ -30,17 +36,18 @@ class GroupDetailsScreen extends ConsumerWidget {
     return '$day/$month/${date.year}';
   }
 
-  void _showInvitationMessage(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Group invitations will be added in the next step.',
-          style: TextStyle(
-            fontFamily: 'Farsan',
-            fontSize: 18,
-          ),
-        ),
-      ),
+  Future<void> _showInvitationDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    ref.read(groupInvitationControllerProvider.notifier).clearState();
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return _CreateInvitationDialog(groupId: group.id);
+      },
     );
   }
 
@@ -49,10 +56,7 @@ class GroupDetailsScreen extends ConsumerWidget {
       const SnackBar(
         content: Text(
           'Group expense entry will be added after invitations.',
-          style: TextStyle(
-            fontFamily: 'Farsan',
-            fontSize: 18,
-          ),
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
         ),
       ),
     );
@@ -60,15 +64,16 @@ class GroupDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentUserId = ref.watch(authenticationStateProvider).value?.uid;
+    final isGroupOwner = currentUserId == group.ownerId;
+
     return AppPageScaffold(
       title: 'Group details',
       onBack: () => context.pop(),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(33, 30, 20, 40),
         children: [
-          _EntranceAnimation(
-            child: _GroupSummaryCard(group: group),
-          ),
+          _EntranceAnimation(child: _GroupSummaryCard(group: group)),
           const SizedBox(height: 14),
           _EntranceAnimation(
             duration: const Duration(milliseconds: 380),
@@ -82,33 +87,36 @@ class GroupDetailsScreen extends ConsumerWidget {
             duration: const Duration(milliseconds: 450),
             child: _GroupMembersCard(groupId: group.id),
           ),
-          const SizedBox(height: 34),
-          _EntranceAnimation(
-            duration: const Duration(milliseconds: 520),
-            child: FilledButton.icon(
-              onPressed: () {
-                _showInvitationMessage(context);
-              },
-              style: AppStyles.primaryActionButton,
-              icon: const Icon(
-                Icons.person_add_alt_1_outlined,
-                size: 17,
-              ),
-              label: const Text('Invite members'),
+          if (isGroupOwner) ...[
+            const SizedBox(height: 14),
+            _EntranceAnimation(
+              duration: const Duration(milliseconds: 500),
+              child: _ActiveInvitationsCard(groupId: group.id),
             ),
-          ),
-          const SizedBox(height: 12),
+          ],
+          const SizedBox(height: 34),
+          if (isGroupOwner) ...[
+            _EntranceAnimation(
+              duration: const Duration(milliseconds: 550),
+              child: FilledButton.icon(
+                onPressed: () {
+                  _showInvitationDialog(context, ref);
+                },
+                style: AppStyles.primaryActionButton,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
+                label: const Text('Invite members'),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           _EntranceAnimation(
-            duration: const Duration(milliseconds: 590),
+            duration: const Duration(milliseconds: 600),
             child: OutlinedButton.icon(
               onPressed: () {
                 _showExpenseMessage(context);
               },
               style: AppStyles.neutralActionButton,
-              icon: const Icon(
-                Icons.receipt_long_outlined,
-                size: 17,
-              ),
+              icon: const Icon(Icons.receipt_long_outlined, size: 17),
               label: const Text('Add group expense'),
             ),
           ),
@@ -148,18 +156,14 @@ class _EntranceAnimation extends StatelessWidget {
 }
 
 class _GroupSummaryCard extends StatelessWidget {
-  const _GroupSummaryCard({
-    required this.group,
-  });
+  const _GroupSummaryCard({required this.group});
 
   final ExpenseGroup group;
 
   @override
   Widget build(BuildContext context) {
     final isActive = group.status == GroupStatus.active;
-    final statusColour = isActive
-        ? AppColours.activeGreen
-        : AppColours.ink;
+    final statusColour = isActive ? AppColours.activeGreen : AppColours.ink;
 
     return Container(
       constraints: const BoxConstraints(minHeight: 142),
@@ -168,10 +172,7 @@ class _GroupSummaryCard extends StatelessWidget {
         radius: 19,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 12,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -205,7 +206,6 @@ class _GroupSummaryCard extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               'Shared expense group',
-              softWrap: true,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Farsan',
@@ -217,25 +217,17 @@ class _GroupSummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 2,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
                 color: AppColours.white,
-                border: Border.all(
-                  color: statusColour,
-                  width: 1,
-                ),
+                border: Border.all(color: statusColour, width: 1),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isActive
-                        ? Icons.check
-                        : Icons.archive_outlined,
+                    isActive ? Icons.check : Icons.archive_outlined,
                     color: statusColour,
                     size: 14,
                   ),
@@ -301,9 +293,7 @@ class _GroupInformationCard extends StatelessWidget {
           AppDetailRow(
             icon: Icons.verified_user_outlined,
             label: 'Group status',
-            value: group.status == GroupStatus.active
-                ? 'Active'
-                : 'Archived',
+            value: group.status == GroupStatus.active ? 'Active' : 'Archived',
           ),
         ],
       ),
@@ -312,17 +302,14 @@ class _GroupInformationCard extends StatelessWidget {
 }
 
 class _GroupMembersCard extends ConsumerWidget {
-  const _GroupMembersCard({
-    required this.groupId,
-  });
+  const _GroupMembersCard({required this.groupId});
 
   final String groupId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final membersValue = ref.watch(
-      groupMembersProvider(groupId),
-    );
+    final currentUserId = ref.watch(authenticationStateProvider).value?.uid;
+    final membersValue = ref.watch(groupMembersProvider(groupId));
 
     return Container(
       decoration: AppStyles.outlinedSurface(
@@ -368,15 +355,10 @@ class _GroupMembersCard extends ConsumerWidget {
                 const SizedBox(height: 13),
                 OutlinedButton.icon(
                   onPressed: () {
-                    ref.invalidate(
-                      groupMembersProvider(groupId),
-                    );
+                    ref.invalidate(groupMembersProvider(groupId));
                   },
                   style: AppStyles.neutralActionButton,
-                  icon: const Icon(
-                    Icons.refresh_rounded,
-                    size: 17,
-                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
                   label: const Text('Try again'),
                 ),
               ],
@@ -387,12 +369,7 @@ class _GroupMembersCard extends ConsumerWidget {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  18,
-                  14,
-                  16,
-                  12,
-                ),
+                padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
                 child: Row(
                   children: [
                     const Expanded(
@@ -407,31 +384,7 @@ class _GroupMembersCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 28),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColours.signInYellow,
-                        border: Border.all(
-                          color: AppColours.ink,
-                          width: 1,
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        members.length.toString(),
-                        style: const TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 17,
-                          height: 1,
-                        ),
-                      ),
-                    ),
+                    _CountBadge(count: members.length),
                   ],
                 ),
               ),
@@ -454,13 +407,10 @@ class _GroupMembersCard extends ConsumerWidget {
                   ),
                 )
               else
-                for (
-                  var index = 0;
-                  index < members.length;
-                  index++
-                ) ...[
+                for (var index = 0; index < members.length; index++) ...[
                   _GroupMemberRow(
                     member: members[index],
+                    isCurrentUser: members[index].userId == currentUserId,
                   ),
                   if (index != members.length - 1)
                     const Divider(
@@ -477,21 +427,45 @@ class _GroupMembersCard extends ConsumerWidget {
   }
 }
 
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColours.signInYellow,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        count.toString(),
+        style: const TextStyle(
+          fontFamily: 'Farsan',
+          color: AppColours.ink,
+          fontSize: 17,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
 class _GroupMemberRow extends StatelessWidget {
-  const _GroupMemberRow({
-    required this.member,
-  });
+  const _GroupMemberRow({required this.member, required this.isCurrentUser});
 
   final GroupMember member;
+  final bool isCurrentUser;
 
   String get _initial {
-    final trimmedName = member.displayNameSnapshot.trim();
+    final name = member.displayNameSnapshot.trim();
 
-    if (trimmedName.isEmpty) {
-      return '?';
-    }
-
-    return trimmedName[0].toUpperCase();
+    return name.isEmpty ? '?' : name[0].toUpperCase();
   }
 
   String get _roleLabel {
@@ -529,32 +503,52 @@ class _GroupMemberRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              member.displayNameSnapshot,
-              softWrap: true,
-              style: const TextStyle(
-                fontFamily: 'Farsan',
-                color: AppColours.ink,
-                fontSize: 19,
-                height: 1.1,
-                letterSpacing: 0.4,
-              ),
+            child: Wrap(
+              spacing: 7,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  member.displayNameSnapshot,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 19,
+                    height: 1.1,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                if (isCurrentUser)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColours.signInYellow,
+                      border: Border.all(color: AppColours.ink, width: 1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'You',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 14,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 10),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 9,
-              vertical: 2,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
             decoration: BoxDecoration(
-              color: isOwner
-                  ? AppColours.signInYellow
-                  : AppColours.white,
-              border: Border.all(
-                color: AppColours.ink,
-                width: 1,
-              ),
+              color: isOwner ? AppColours.signInYellow : AppColours.white,
+              border: Border.all(color: AppColours.ink, width: 1),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -569,6 +563,648 @@ class _GroupMemberRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ActiveInvitationsCard extends ConsumerWidget {
+  const _ActiveInvitationsCard({required this.groupId});
+
+  final String groupId;
+
+  Future<void> _revokeInvitation(
+    BuildContext context,
+    WidgetRef ref,
+    GroupInvitation invitation,
+  ) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Revoke invitation?',
+      message:
+          'Invitation ending ${invitation.codeHint} will no longer allow new members to join.',
+      cancelLabel: 'Keep',
+      confirmLabel: 'Revoke',
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    final succeeded = await ref
+        .read(groupInvitationControllerProvider.notifier)
+        .revokeInvitation(invitationId: invitation.id, groupId: groupId);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          succeeded
+              ? 'Invitation revoked successfully.'
+              : 'Unable to revoke the invitation. Please try again.',
+          style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invitationsValue = ref.watch(groupInvitationsProvider(groupId));
+    final isUpdating = ref.watch(groupInvitationControllerProvider).isLoading;
+
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: invitationsValue.when(
+        loading: () => const SizedBox(
+          height: 120,
+          child: Center(
+            child: CircularProgressIndicator(
+              color: AppColours.signInYellow,
+              strokeWidth: 3,
+            ),
+          ),
+        ),
+        error: (error, stackTrace) {
+          debugPrint('Group invitations error: $error');
+          debugPrintStack(
+            label: 'Group invitations stack trace',
+            stackTrace: stackTrace,
+          );
+
+          return Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColours.deleteRed,
+                  size: 34,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Unable to load active invitations.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 13),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    ref.invalidate(groupInvitationsProvider(groupId));
+                  },
+                  style: AppStyles.neutralActionButton,
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('Try again'),
+                ),
+              ],
+            ),
+          );
+        },
+        data: (invitations) {
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Active invitations',
+                        style: TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 22,
+                          height: 1,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                    _CountBadge(count: invitations.length),
+                  ],
+                ),
+              ),
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColours.progressTrack,
+              ),
+              if (invitations.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.link_off_rounded,
+                        color: AppColours.mutedText,
+                        size: 29,
+                      ),
+                      SizedBox(height: 7),
+                      Text(
+                        'No active invitations.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.mutedText,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                for (var index = 0; index < invitations.length; index++) ...[
+                  _InvitationRow(
+                    invitation: invitations[index],
+                    isUpdating: isUpdating,
+                    onRevoke: () {
+                      _revokeInvitation(context, ref, invitations[index]);
+                    },
+                  ),
+                  if (index != invitations.length - 1)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColours.progressTrack,
+                    ),
+                ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _InvitationRow extends StatelessWidget {
+  const _InvitationRow({
+    required this.invitation,
+    required this.isUpdating,
+    required this.onRevoke,
+  });
+
+  final GroupInvitation invitation;
+  final bool isUpdating;
+  final VoidCallback onRevoke;
+
+  String _formatDate(DateTime date) {
+    final localDate = date.toLocal();
+    final day = localDate.day.toString().padLeft(2, '0');
+    final month = localDate.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${localDate.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 11, 10, 11),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.link_rounded,
+              color: AppColours.ink,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Invitation ending ${invitation.codeHint}',
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 19,
+                    height: 1.1,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${invitation.useCount}/${invitation.maximumUses} joins - '
+                  'Expires ${_formatDate(invitation.expiresAt)}',
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 16,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Revoke invitation',
+            visualDensity: VisualDensity.compact,
+            onPressed: isUpdating ? null : onRevoke,
+            icon: isUpdating
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColours.deleteRed,
+                    size: 22,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateInvitationDialog extends ConsumerStatefulWidget {
+  const _CreateInvitationDialog({required this.groupId});
+
+  final String groupId;
+
+  @override
+  ConsumerState<_CreateInvitationDialog> createState() {
+    return _CreateInvitationDialogState();
+  }
+}
+
+class _CreateInvitationDialogState
+    extends ConsumerState<_CreateInvitationDialog> {
+  final String _operationKey = const Uuid().v4();
+
+  int _validityDays = 7;
+  int _maximumUses = 5;
+  CreatedGroupInvitation? _createdInvitation;
+  bool _hasCopiedCode = false;
+
+  String _formatExpiry(DateTime date) {
+    final localDate = date.toLocal();
+    final day = localDate.day.toString().padLeft(2, '0');
+    final month = localDate.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${localDate.year}';
+  }
+
+  Future<void> _createInvitation() async {
+    final invitation = await ref
+        .read(groupInvitationControllerProvider.notifier)
+        .createInvitation(
+          groupId: widget.groupId,
+          validityDays: _validityDays,
+          maximumUses: _maximumUses,
+          operationKey: _operationKey,
+        );
+
+    if (!mounted || invitation == null) {
+      return;
+    }
+
+    setState(() {
+      _createdInvitation = invitation;
+      _hasCopiedCode = false;
+    });
+  }
+
+  Future<void> _copyCode() async {
+    final invitation = _createdInvitation;
+
+    if (invitation == null) {
+      return;
+    }
+
+    await Clipboard.setData(ClipboardData(text: invitation.code));
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _hasCopiedCode = true;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Invitation code copied.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _closeDialog() async {
+    final invitation = _createdInvitation;
+
+    if (invitation == null || _hasCopiedCode) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Close without copying?',
+      message:
+          'This code is shown only once. Copy it now or create another invitation later.',
+      cancelLabel: 'Stay',
+      confirmLabel: 'Close',
+      destructive: false,
+      confirmButtonStyle: AppStyles.neutralActionButton,
+    );
+
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invitationState = ref.watch(groupInvitationControllerProvider);
+    final isCreating = invitationState.isLoading;
+    final invitation = _createdInvitation;
+    final canLeave = invitation == null || _hasCopiedCode;
+
+    return PopScope(
+      canPop: canLeave,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _closeDialog();
+        }
+      },
+      child: Dialog(
+        backgroundColor: AppColours.paleYellow,
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: AppColours.ink, width: 1),
+          borderRadius: BorderRadius.circular(19),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+            child: invitation == null
+                ? _buildSettings(isCreating)
+                : _buildCreatedInvitation(invitation),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettings(bool isCreating) {
+    final invitationState = ref.watch(groupInvitationControllerProvider);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Invite members',
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.ink,
+                  fontSize: 28,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: isCreating ? null : _closeDialog,
+              icon: const Icon(Icons.close_rounded, color: AppColours.ink),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Create a code to invite others to this group.',
+          softWrap: true,
+          style: TextStyle(
+            fontFamily: 'Farsan',
+            color: AppColours.mutedText,
+            fontSize: 18,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 25),
+        AppFormFieldShadow(
+          child: DropdownButtonFormField<int>(
+            initialValue: _validityDays,
+            decoration: AppStyles.formFieldDecoration(
+              labelText: 'Valid for',
+              suffixText: 'days',
+            ),
+            dropdownColor: AppColours.white,
+            style: const TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.ink,
+              fontSize: 18,
+            ),
+            items: const [
+              DropdownMenuItem(value: 1, child: Text('1')),
+              DropdownMenuItem(value: 3, child: Text('3')),
+              DropdownMenuItem(value: 7, child: Text('7')),
+              DropdownMenuItem(value: 14, child: Text('14')),
+              DropdownMenuItem(value: 30, child: Text('30')),
+            ],
+            onChanged: isCreating
+                ? null
+                : (value) {
+                    if (value != null) {
+                      setState(() {
+                        _validityDays = value;
+                      });
+                    }
+                  },
+          ),
+        ),
+        const SizedBox(height: 18),
+        AppFormFieldShadow(
+          child: DropdownButtonFormField<int>(
+            initialValue: _maximumUses,
+            decoration: AppStyles.formFieldDecoration(
+              labelText: 'Maximum joins for this code',
+            ),
+            dropdownColor: AppColours.white,
+            style: const TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.ink,
+              fontSize: 18,
+            ),
+            items: const [
+              DropdownMenuItem(value: 1, child: Text('1 person')),
+              DropdownMenuItem(value: 3, child: Text('3 people')),
+              DropdownMenuItem(value: 5, child: Text('5 people')),
+              DropdownMenuItem(value: 10, child: Text('10 people')),
+              DropdownMenuItem(value: 15, child: Text('15 people')),
+              DropdownMenuItem(value: 20, child: Text('20 people')),
+              DropdownMenuItem(value: 25, child: Text('25 people')),
+            ],
+            onChanged: isCreating
+                ? null
+                : (value) {
+                    if (value != null) {
+                      setState(() {
+                        _maximumUses = value;
+                      });
+                    }
+                  },
+          ),
+        ),
+        if (invitationState.hasError) ...[
+          const SizedBox(height: 14),
+          const Text(
+            'Unable to create the invitation. Please try again.',
+            style: TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.deleteRed,
+              fontSize: 18,
+            ),
+          ),
+        ],
+        const SizedBox(height: 28),
+        FilledButton.icon(
+          onPressed: isCreating ? null : _createInvitation,
+          style: AppStyles.primaryActionButton,
+          icon: isCreating
+              ? const SizedBox(
+                  width: 17,
+                  height: 17,
+                  child: CircularProgressIndicator(
+                    color: AppColours.ink,
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Icon(Icons.link_rounded, size: 18),
+          label: Text(isCreating ? 'Creating...' : 'Create invitation'),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _buildCreatedInvitation(CreatedGroupInvitation invitation) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Invitation ready',
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.ink,
+                  fontSize: 28,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: _closeDialog,
+              icon: const Icon(Icons.close_rounded, color: AppColours.ink),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _hasCopiedCode
+              ? 'The invitation code has been copied.'
+              : 'This code is shown only once. Copy it before closing.',
+          style: TextStyle(
+            fontFamily: 'Farsan',
+            color: _hasCopiedCode
+                ? AppColours.activeGreen
+                : AppColours.deleteRed,
+            fontSize: 18,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+          decoration: AppStyles.outlinedSurface(
+            color: AppColours.white,
+            radius: 19,
+          ),
+          child: Column(
+            children: [
+              const Text(
+                'Invitation code',
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.mutedText,
+                  fontSize: 17,
+                ),
+              ),
+              const SizedBox(height: 5),
+              SelectableText(
+                invitation.code,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.ink,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 3,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Expires ${_formatExpiry(invitation.expiresAt)} - '
+                '${invitation.maximumUses} uses',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.mutedText,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: _copyCode,
+          style: AppStyles.primaryActionButton,
+          icon: Icon(
+            _hasCopiedCode ? Icons.check_rounded : Icons.copy_rounded,
+            size: 17,
+          ),
+          label: Text(_hasCopiedCode ? 'Code copied' : 'Copy invitation code'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: _closeDialog,
+          style: AppStyles.neutralActionButton,
+          child: const Text('Close'),
+        ),
+      ],
     );
   }
 }

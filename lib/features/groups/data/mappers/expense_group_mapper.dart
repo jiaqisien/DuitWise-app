@@ -11,6 +11,8 @@ abstract final class ExpenseGroupMapper {
       'name': group.name,
       'defaultCurrency': group.defaultCurrency,
       'status': group.status.name,
+      'memberCount': group.memberCount,
+      'maximumMembers': group.maximumMembers,
     };
   }
 
@@ -29,6 +31,8 @@ abstract final class ExpenseGroupMapper {
       name: data['name'] as String,
       defaultCurrency: data['defaultCurrency'] as String,
       status: GroupStatus.values.byName(data['status'] as String),
+      memberCount: data['memberCount'] as int? ?? 1,
+      maximumMembers: data['maximumMembers'] as int? ?? 25,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );

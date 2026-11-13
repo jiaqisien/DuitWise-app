@@ -23,6 +23,8 @@ import '../features/personal_reports/presentation/screens/personal_financial_rep
 import '../features/receipt_processing/presentation/screens/receipt_capture_screen.dart';
 import '../features/receipt_processing/domain/entities/receipt_draft.dart';
 import '../features/receipt_processing/presentation/screens/receipt_review_screen.dart';
+import '../features/groups/domain/entities/expense_group.dart';
+import '../features/groups/presentation/screens/group_details_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -44,6 +46,7 @@ abstract final class AppRoutes {
   static const personalFinancialReports = '/personal/reports';
   static const scanReceipt = '/receipts/scan';
   static const reviewReceipt = '/receipts/review';
+  static const groupDetails = '/groups/details';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -201,6 +204,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final draft = state.extra as ReceiptDraft;
 
           return ReceiptReviewScreen(draft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.groupDetails,
+        builder: (context, state) {
+          final group = state.extra as ExpenseGroup;
+
+          return GroupDetailsScreen(group: group);
         },
       ),
     ],

@@ -5,8 +5,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-const _useFirebaseEmulators = bool.fromEnvironment(
-  'USE_FIREBASE_EMULATORS',
+const _useFirestoreEmulator = bool.fromEnvironment(
+  'USE_FIRESTORE_EMULATOR',
+  defaultValue: false,
+);
+
+const _useFunctionsEmulator = bool.fromEnvironment(
+  'USE_FUNCTIONS_EMULATOR',
   defaultValue: false,
 );
 
@@ -27,11 +32,8 @@ final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
 final firebaseFirestoreProvider = Provider<FirebaseFirestore>((ref) {
   final firestore = FirebaseFirestore.instance;
 
-  if (kDebugMode && _useFirebaseEmulators) {
-    firestore.useFirestoreEmulator(
-      _firestoreEmulatorHost,
-      8080,
-    );
+  if (kDebugMode && _useFirestoreEmulator) {
+    firestore.useFirestoreEmulator(_firestoreEmulatorHost, 8080);
   }
 
   return firestore;
@@ -42,15 +44,10 @@ final firebaseMessagingProvider = Provider<FirebaseMessaging>((ref) {
 });
 
 final firebaseFunctionsProvider = Provider<FirebaseFunctions>((ref) {
-  final functions = FirebaseFunctions.instanceFor(
-    region: 'asia-southeast1',
-  );
+  final functions = FirebaseFunctions.instanceFor(region: 'asia-southeast1');
 
-  if (kDebugMode && _useFirebaseEmulators) {
-    functions.useFunctionsEmulator(
-      _functionsEmulatorHost,
-      5001,
-    );
+  if (kDebugMode && _useFunctionsEmulator) {
+    functions.useFunctionsEmulator(_functionsEmulatorHost, 5001);
   }
 
   return functions;

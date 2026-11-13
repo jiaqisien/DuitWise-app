@@ -13,6 +13,8 @@ final groupControllerProvider = AsyncNotifierProvider<GroupController, void>(
 );
 
 class GroupController extends AsyncNotifier<void> {
+  static const int maximumGroupMembers = 25;
+
   @override
   FutureOr<void> build() {}
 
@@ -39,18 +41,31 @@ class GroupController extends AsyncNotifier<void> {
       return false;
     }
 
+    final displayName = authenticatedUser.displayName.trim();
+
+    if (displayName.isEmpty) {
+      state = AsyncError(
+        StateError('The user profile requires a display name.'),
+        StackTrace.current,
+      );
+
+      return false;
+    }
+
     final group = ExpenseGroup(
       id: '',
       ownerId: authenticatedUser.uid,
       name: trimmedName,
       defaultCurrency: 'MYR',
       status: GroupStatus.active,
+      memberCount: 1,
+      maximumMembers: maximumGroupMembers,
     );
 
     final ownerMembership = GroupMember(
       groupId: '',
       userId: authenticatedUser.uid,
-      displayNameSnapshot: authenticatedUser.displayName,
+      displayNameSnapshot: displayName,
       role: GroupMemberRole.owner,
       status: GroupMemberStatus.active,
     );
