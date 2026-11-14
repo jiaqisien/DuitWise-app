@@ -1,0 +1,16 @@
+import '../entities/group_expense.dart';
+import '../entities/group_expense_allocation.dart';
+
+abstract interface class GroupExpenseRepository {
+  Stream<List<GroupExpense>> watchGroupExpenses({required String groupId});
+
+  Future<GroupExpense?> getGroupExpense({
+    required String groupId,
+    required String expenseId,
+  });
+
+  Future<String> createGroupExpense({
+    required GroupExpense expense,
+    required List<GroupExpenseAllocation> allocations,
+  });
+}

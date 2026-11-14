@@ -1,0 +1,55 @@
+import 'group_enums.dart';
+
+class GroupExpense {
+  GroupExpense({
+    required this.id,
+    required this.groupId,
+    required this.payerId,
+    required this.title,
+    required List<String> participantIds,
+    required this.splitMethod,
+    required this.subtotalMinor,
+    required this.taxMinor,
+    required this.serviceChargeMinor,
+    required this.totalMinor,
+    required this.currency,
+    required this.occurredAt,
+    required this.settlementStatus,
+    required this.aiAssisted,
+    required this.createdBy,
+    this.note,
+    this.createdAt,
+    this.updatedAt,
+  }) : participantIds = List.unmodifiable(participantIds),
+       assert(groupId.isNotEmpty),
+       assert(payerId.isNotEmpty),
+       assert(title.trim().isNotEmpty),
+       assert(participantIds.isNotEmpty),
+       assert(participantIds.contains(payerId) || payerId.isNotEmpty),
+       assert(subtotalMinor >= 0),
+       assert(taxMinor >= 0),
+       assert(serviceChargeMinor >= 0),
+       assert(totalMinor > 0),
+       assert(totalMinor == subtotalMinor + taxMinor + serviceChargeMinor),
+       assert(currency.isNotEmpty),
+       assert(createdBy.isNotEmpty);
+
+  final String id;
+  final String groupId;
+  final String payerId;
+  final String title;
+  final List<String> participantIds;
+  final GroupExpenseSplitMethod splitMethod;
+  final int subtotalMinor;
+  final int taxMinor;
+  final int serviceChargeMinor;
+  final int totalMinor;
+  final String currency;
+  final DateTime occurredAt;
+  final String? note;
+  final GroupExpenseSettlementStatus settlementStatus;
+  final bool aiAssisted;
+  final String createdBy;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+}
