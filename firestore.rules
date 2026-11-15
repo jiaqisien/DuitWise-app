@@ -473,6 +473,159 @@ service cloud.firestore {
         && request.resource.data.joinedAt == request.time;
     }
 
+    function isActiveGroupUser(groupId, userId) {
+      return exists(
+        /databases/$(database)/documents/groups/$(groupId)/members/$(userId)
+      )
+      && get(
+        /databases/$(database)/documents/groups/$(groupId)/members/$(userId)
+      ).data.status == 'active';
+    }
+
+    function hasValidGroupExpenseFields(groupId, expenseId) {
+      return request.resource.data.keys().hasOnly([
+          'expenseId',
+          'groupId',
+          'payerId',
+          'title',
+          'participantIds',
+          'splitMethod',
+          'subtotalMinor',
+          'taxMinor',
+          'serviceChargeMinor',
+          'totalMinor',
+          'currency',
+          'occurredAt',
+          'note',
+          'settlementStatus',
+          'aiAssisted',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'expenseId',
+          'groupId',
+          'payerId',
+          'title',
+          'participantIds',
+          'splitMethod',
+          'subtotalMinor',
+          'taxMinor',
+          'serviceChargeMinor',
+          'totalMinor',
+          'currency',
+          'occurredAt',
+          'note',
+          'settlementStatus',
+          'aiAssisted',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.expenseId == expenseId
+        && request.resource.data.groupId == groupId
+        && request.resource.data.payerId is string
+        && request.resource.data.payerId.size() > 0
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() > 0
+        && request.resource.data.participantIds.size() <= 25
+        && request.resource.data.splitMethod in [
+          'equal',
+          'unequal',
+          'lineItem'
+        ]
+        && request.resource.data.subtotalMinor is int
+        && request.resource.data.subtotalMinor > 0
+        && request.resource.data.taxMinor is int
+        && request.resource.data.taxMinor >= 0
+        && request.resource.data.serviceChargeMinor is int
+        && request.resource.data.serviceChargeMinor >= 0
+        && request.resource.data.totalMinor is int
+        && request.resource.data.totalMinor
+          == request.resource.data.subtotalMinor
+            + request.resource.data.taxMinor
+            + request.resource.data.serviceChargeMinor
+        && request.resource.data.currency == 'MYR'
+        && request.resource.data.occurredAt is timestamp
+        && (
+          request.resource.data.note == null
+          || (
+            request.resource.data.note is string
+            && request.resource.data.note.size() <= 500
+          )
+        )
+        && request.resource.data.settlementStatus in [
+          'unsettled',
+          'partiallySettled',
+          'settled'
+        ]
+        && request.resource.data.aiAssisted is bool
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isActiveGroupUser(
+          groupId,
+          request.resource.data.payerId
+        );
+    }
+
+    function hasValidGroupAllocationFields(expenseId, userId) {
+      return request.resource.data.keys().hasOnly([
+          'expenseId',
+          'userId',
+          'itemSubtotalMinor',
+          'taxMinor',
+          'serviceChargeMinor',
+          'shareMinor',
+          'settledMinor',
+          'outstandingMinor',
+          'status',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'expenseId',
+          'userId',
+          'itemSubtotalMinor',
+          'taxMinor',
+          'serviceChargeMinor',
+          'shareMinor',
+          'settledMinor',
+          'outstandingMinor',
+          'status',
+          'updatedAt'
+        ])
+        && request.resource.data.expenseId == expenseId
+        && request.resource.data.userId == userId
+        && request.resource.data.itemSubtotalMinor is int
+        && request.resource.data.itemSubtotalMinor >= 0
+        && request.resource.data.taxMinor is int
+        && request.resource.data.taxMinor >= 0
+        && request.resource.data.serviceChargeMinor is int
+        && request.resource.data.serviceChargeMinor >= 0
+        && request.resource.data.shareMinor is int
+        && request.resource.data.shareMinor
+          == request.resource.data.itemSubtotalMinor
+            + request.resource.data.taxMinor
+            + request.resource.data.serviceChargeMinor
+        && request.resource.data.settledMinor is int
+        && request.resource.data.settledMinor >= 0
+        && request.resource.data.outstandingMinor is int
+        && request.resource.data.outstandingMinor >= 0
+        && request.resource.data.settledMinor
+          + request.resource.data.outstandingMinor
+          == request.resource.data.shareMinor
+        && request.resource.data.status in [
+          'unpaid',
+          'partiallyPaid',
+          'settled'
+        ]
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
         && hasValidUserProfileFields(uid);
@@ -652,6 +805,31 @@ service cloud.firestore {
           && isGroupOwnerAfterWrite(groupId);
 
         allow update, delete: if false;
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create: if isActiveGroupMember(groupId)
+          && hasValidGroupExpenseFields(groupId, expenseId);
+
+        allow update, delete: if false;
+
+        match /allocations/{userId} {
+          allow read: if isActiveGroupMember(groupId);
+
+          allow create: if isActiveGroupMember(groupId)
+            && hasValidGroupAllocationFields(expenseId, userId)
+            && isActiveGroupUser(groupId, userId)
+            && getAfter(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.createdBy == request.auth.uid
+            && getAfter(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.participantIds.hasAny([userId]);
+
+          allow update, delete: if false;
+        }
       }
     }
 

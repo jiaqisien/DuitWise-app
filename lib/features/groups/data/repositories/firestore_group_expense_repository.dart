@@ -1,0 +1,34 @@
+import '../../domain/entities/group_expense.dart';
+import '../../domain/entities/group_expense_allocation.dart';
+import '../../domain/repositories/group_expense_repository.dart';
+import '../data_sources/firestore_group_expense_data_source.dart';
+
+class FirestoreGroupExpenseRepository implements GroupExpenseRepository {
+  FirestoreGroupExpenseRepository(this._dataSource);
+
+  final FirestoreGroupExpenseDataSource _dataSource;
+
+  @override
+  Stream<List<GroupExpense>> watchGroupExpenses({required String groupId}) {
+    return _dataSource.watchGroupExpenses(groupId: groupId);
+  }
+
+  @override
+  Future<GroupExpense?> getGroupExpense({
+    required String groupId,
+    required String expenseId,
+  }) {
+    return _dataSource.getGroupExpense(groupId: groupId, expenseId: expenseId);
+  }
+
+  @override
+  Future<String> createGroupExpense({
+    required GroupExpense expense,
+    required List<GroupExpenseAllocation> allocations,
+  }) {
+    return _dataSource.createGroupExpense(
+      expense: expense,
+      allocations: allocations,
+    );
+  }
+}
