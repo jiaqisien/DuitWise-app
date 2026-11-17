@@ -4,21 +4,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
-import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
 import '../../../../core/presentation/widgets/app_detail_row.dart';
-import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
-import '../../../authentication/application/authentication_providers.dart';
-import '../../application/group_invitation_controller.dart';
-import '../../application/group_invitation_providers.dart';
+import '../../../../core/domain/value_objects/money.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../application/group_providers.dart';
-import '../../domain/entities/created_group_invitation.dart';
 import '../../domain/entities/expense_group.dart';
-import '../../domain/entities/group_enums.dart';
-import '../../domain/entities/group_invitation.dart';
 import '../../domain/entities/group_member.dart';
+import '../../domain/entities/group_enums.dart';
+import '../../application/group_invitation_controller.dart';
+import '../../domain/entities/created_group_invitation.dart';
+import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
+import '../../../authentication/application/authentication_providers.dart';
+import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
+import '../../application/group_invitation_providers.dart';
+import '../../domain/entities/group_invitation.dart';
+import '../../application/group_expense_providers.dart';
+import '../../domain/entities/group_expense.dart';
 
 class GroupDetailsScreen extends ConsumerWidget {
   const GroupDetailsScreen({required this.group, super.key});
@@ -51,15 +56,8 @@ class GroupDetailsScreen extends ConsumerWidget {
     );
   }
 
-  void _showExpenseMessage(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Group expense entry will be added after invitations.',
-          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
-        ),
-      ),
-    );
+  Future<void> _openExpenseForm(BuildContext context) async {
+    await context.push<bool>(AppRoutes.addGroupExpense, extra: group);
   }
 
   @override
@@ -84,7 +82,12 @@ class GroupDetailsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           _EntranceAnimation(
-            duration: const Duration(milliseconds: 450),
+            duration: const Duration(milliseconds: 430),
+            child: _GroupExpensesCard(groupId: group.id),
+          ),
+          const SizedBox(height: 14),
+          _EntranceAnimation(
+            duration: const Duration(milliseconds: 470),
             child: _GroupMembersCard(groupId: group.id),
           ),
           if (isGroupOwner) ...[
@@ -113,7 +116,7 @@ class GroupDetailsScreen extends ConsumerWidget {
             duration: const Duration(milliseconds: 600),
             child: OutlinedButton.icon(
               onPressed: () {
-                _showExpenseMessage(context);
+                _openExpenseForm(context);
               },
               style: AppStyles.neutralActionButton,
               icon: const Icon(Icons.receipt_long_outlined, size: 17),
@@ -206,6 +209,7 @@ class _GroupSummaryCard extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               'Shared expense group',
+              softWrap: true,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Farsan',
@@ -301,16 +305,315 @@ class _GroupInformationCard extends StatelessWidget {
   }
 }
 
+class _GroupExpensesCard extends ConsumerWidget {
+  const _GroupExpensesCard({required this.groupId});
+  final String groupId;
+  String _payerName(List<GroupMember> members, String payerId) {
+    for (final member in members) {
+      if (member.userId == payerId) {
+        return member.displayNameSnapshot;
+      }
+    }
+    return 'Group member';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final expensesValue = ref.watch(groupExpensesProvider(groupId));
+    final members =
+        ref.watch(groupMembersProvider(groupId)).value ?? const <GroupMember>[];
+    final expenseCount = expensesValue.value?.length ?? 0;
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Group expenses',
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 22,
+                      height: 1,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 28),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColours.signInYellow,
+                    border: Border.all(color: AppColours.ink, width: 1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    expenseCount.toString(),
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 17,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          expensesValue.when(
+            loading: () => const SizedBox(
+              height: 110,
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: AppColours.signInYellow,
+                  strokeWidth: 3,
+                ),
+              ),
+            ),
+            error: (error, stackTrace) {
+              debugPrint('Group expenses error: $error');
+              debugPrintStack(
+                label: 'Group expenses stack trace',
+                stackTrace: stackTrace,
+              );
+              return Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColours.deleteRed,
+                      size: 34,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Unable to load group expenses.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const SizedBox(height: 13),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        ref.invalidate(groupExpensesProvider(groupId));
+                      },
+                      style: AppStyles.neutralActionButton,
+                      icon: const Icon(Icons.refresh_rounded, size: 17),
+                      label: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              );
+            },
+            data: (expenses) {
+              if (expenses.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        color: AppColours.mutedText,
+                        size: 30,
+                      ),
+                      SizedBox(height: 7),
+                      Text(
+                        'No group expenses yet.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.mutedText,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (var index = 0; index < expenses.length; index++) ...[
+                    _GroupExpenseRow(
+                      expense: expenses[index],
+                      payerName: _payerName(members, expenses[index].payerId),
+                    ),
+                    if (index != expenses.length - 1)
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColours.progressTrack,
+                      ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupExpenseRow extends StatelessWidget {
+  const _GroupExpenseRow({required this.expense, required this.payerName});
+  final GroupExpense expense;
+  final String payerName;
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '$day/$month/${date.year}';
+  }
+
+  String get _statusLabel {
+    return switch (expense.settlementStatus) {
+      GroupExpenseSettlementStatus.unsettled => 'Unsettled',
+      GroupExpenseSettlementStatus.partiallySettled => 'Partly settled',
+      GroupExpenseSettlementStatus.settled => 'Settled',
+    };
+  }
+
+  Color get _statusColour {
+    return switch (expense.settlementStatus) {
+      GroupExpenseSettlementStatus.unsettled => AppColours.deleteRed,
+      GroupExpenseSettlementStatus.partiallySettled => AppColours.chartAmber,
+      GroupExpenseSettlementStatus.settled => AppColours.activeGreen,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final formattedAmount = Money(
+      minorUnits: expense.totalMinor,
+      currency: expense.currency,
+    ).formatted;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.receipt_long_outlined,
+              color: AppColours.ink,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  expense.title,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 19,
+                    height: 1.1,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Paid by $payerName',
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 16,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${_formatDate(expense.occurredAt)} - '
+                  '${expense.participantIds.length} participant'
+                  '${expense.participantIds.length == 1 ? '' : 's'}',
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 15,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              ResponsiveAmountText(
+                amount: formattedAmount,
+                maximumWidth: 105,
+                style: const TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.ink,
+                  fontSize: 19,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColours.white,
+                  border: Border.all(color: _statusColour, width: 1),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _statusLabel,
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: _statusColour,
+                    fontSize: 14,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _GroupMembersCard extends ConsumerWidget {
   const _GroupMembersCard({required this.groupId});
-
   final String groupId;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUserId = ref.watch(authenticationStateProvider).value?.uid;
     final membersValue = ref.watch(groupMembersProvider(groupId));
-
     return Container(
       decoration: AppStyles.outlinedSurface(
         color: AppColours.white,
@@ -332,7 +635,6 @@ class _GroupMembersCard extends ConsumerWidget {
             label: 'Group members stack trace',
             stackTrace: stackTrace,
           );
-
           return Padding(
             padding: const EdgeInsets.all(22),
             child: Column(
@@ -384,7 +686,28 @@ class _GroupMembersCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    _CountBadge(count: members.length),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 28),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColours.signInYellow,
+                        border: Border.all(color: AppColours.ink, width: 1),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        members.length.toString(),
+                        style: const TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 17,
+                          height: 1,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -427,146 +750,6 @@ class _GroupMembersCard extends ConsumerWidget {
   }
 }
 
-class _CountBadge extends StatelessWidget {
-  const _CountBadge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 28),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColours.signInYellow,
-        border: Border.all(color: AppColours.ink, width: 1),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        count.toString(),
-        style: const TextStyle(
-          fontFamily: 'Farsan',
-          color: AppColours.ink,
-          fontSize: 17,
-          height: 1,
-        ),
-      ),
-    );
-  }
-}
-
-class _GroupMemberRow extends StatelessWidget {
-  const _GroupMemberRow({required this.member, required this.isCurrentUser});
-
-  final GroupMember member;
-  final bool isCurrentUser;
-
-  String get _initial {
-    final name = member.displayNameSnapshot.trim();
-
-    return name.isEmpty ? '?' : name[0].toUpperCase();
-  }
-
-  String get _roleLabel {
-    return switch (member.role) {
-      GroupMemberRole.owner => 'Owner',
-      GroupMemberRole.member => 'Member',
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isOwner = member.role == GroupMemberRole.owner;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: AppColours.paleYellow,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              _initial,
-              style: const TextStyle(
-                fontFamily: 'Farsan',
-                color: AppColours.ink,
-                fontSize: 21,
-                height: 1,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Wrap(
-              spacing: 7,
-              runSpacing: 5,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  member.displayNameSnapshot,
-                  softWrap: true,
-                  style: const TextStyle(
-                    fontFamily: 'Farsan',
-                    color: AppColours.ink,
-                    fontSize: 19,
-                    height: 1.1,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-                if (isCurrentUser)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColours.signInYellow,
-                      border: Border.all(color: AppColours.ink, width: 1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const Text(
-                      'You',
-                      style: TextStyle(
-                        fontFamily: 'Farsan',
-                        color: AppColours.ink,
-                        fontSize: 14,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-            decoration: BoxDecoration(
-              color: isOwner ? AppColours.signInYellow : AppColours.white,
-              border: Border.all(color: AppColours.ink, width: 1),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              _roleLabel,
-              style: const TextStyle(
-                fontFamily: 'Farsan',
-                color: AppColours.ink,
-                fontSize: 15,
-                height: 1,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ActiveInvitationsCard extends ConsumerWidget {
   const _ActiveInvitationsCard({required this.groupId});
 
@@ -597,14 +780,22 @@ class _ActiveInvitationsCard extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-
+    if (succeeded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Invitation revoked successfully.',
+            style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          ),
+        ),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      const SnackBar(
         content: Text(
-          succeeded
-              ? 'Invitation revoked successfully.'
-              : 'Unable to revoke the invitation. Please try again.',
-          style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          'Unable to revoke the invitation. Please try again.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
         ),
       ),
     );
@@ -613,8 +804,8 @@ class _ActiveInvitationsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final invitationsValue = ref.watch(groupInvitationsProvider(groupId));
-    final isUpdating = ref.watch(groupInvitationControllerProvider).isLoading;
-
+    final controllerState = ref.watch(groupInvitationControllerProvider);
+    final isUpdating = controllerState.isLoading;
     return Container(
       decoration: AppStyles.outlinedSurface(
         color: AppColours.white,
@@ -688,7 +879,28 @@ class _ActiveInvitationsCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    _CountBadge(count: invitations.length),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 28),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColours.signInYellow,
+                        border: Border.all(color: AppColours.ink, width: 1),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        invitations.length.toString(),
+                        style: const TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 17,
+                          height: 1,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -801,7 +1013,7 @@ class _InvitationRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '${invitation.useCount}/${invitation.maximumUses} joins - '
+                  '${invitation.useCount}/${invitation.maximumUses} joins · '
                   'Expires ${_formatDate(invitation.expiresAt)}',
                   softWrap: true,
                   style: const TextStyle(
@@ -830,6 +1042,116 @@ class _InvitationRow extends StatelessWidget {
                     color: AppColours.deleteRed,
                     size: 22,
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupMemberRow extends StatelessWidget {
+  const _GroupMemberRow({required this.member, required this.isCurrentUser});
+  final GroupMember member;
+  final bool isCurrentUser;
+  String get _initial {
+    final trimmedName = member.displayNameSnapshot.trim();
+    if (trimmedName.isEmpty) {
+      return '?';
+    }
+    return trimmedName[0].toUpperCase();
+  }
+
+  String get _roleLabel {
+    return switch (member.role) {
+      GroupMemberRole.owner => 'Owner',
+      GroupMemberRole.member => 'Member',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isOwner = member.role == GroupMemberRole.owner;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              _initial,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 21,
+                height: 1,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Wrap(
+              spacing: 7,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  member.displayNameSnapshot,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 19,
+                    height: 1.1,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                if (isCurrentUser)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColours.signInYellow,
+                      border: Border.all(color: AppColours.ink, width: 1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'You',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 14,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(
+              color: isOwner ? AppColours.signInYellow : AppColours.white,
+              border: Border.all(color: AppColours.ink, width: 1),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              _roleLabel,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 15,
+                height: 1,
+              ),
+            ),
           ),
         ],
       ),

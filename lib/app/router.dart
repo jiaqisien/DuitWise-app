@@ -25,6 +25,7 @@ import '../features/receipt_processing/domain/entities/receipt_draft.dart';
 import '../features/receipt_processing/presentation/screens/receipt_review_screen.dart';
 import '../features/groups/domain/entities/expense_group.dart';
 import '../features/groups/presentation/screens/group_details_screen.dart';
+import '../features/groups/presentation/screens/group_expense_form_screen.dart';
 
 abstract final class AppRoutes {
   static const loading = '/loading';
@@ -47,6 +48,7 @@ abstract final class AppRoutes {
   static const scanReceipt = '/receipts/scan';
   static const reviewReceipt = '/receipts/review';
   static const groupDetails = '/groups/details';
+  static const addGroupExpense = '/groups/expenses/add';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -212,6 +214,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final group = state.extra as ExpenseGroup;
 
           return GroupDetailsScreen(group: group);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.addGroupExpense,
+        builder: (context, state) {
+          final group = state.extra as ExpenseGroup;
+
+          return GroupExpenseFormScreen(group: group);
         },
       ),
     ],
