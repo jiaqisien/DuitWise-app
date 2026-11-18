@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/domain/constants/money_limits.dart';
@@ -17,6 +19,12 @@ import '../../application/group_providers.dart';
 import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_enums.dart';
 import '../../domain/entities/group_member.dart';
+import '../../../personal_transactions/domain/entities/transaction_category.dart';
+import '../../../receipt_processing/application/receipt_extraction_controller.dart';
+import '../../../receipt_processing/application/receipt_processing_controller.dart';
+import '../../../receipt_processing/domain/entities/receipt_draft.dart';
+import '../../../receipt_processing/domain/entities/receipt_line_item.dart';
+import '../../../receipt_processing/presentation/widgets/receipt_breakdown_card.dart';
 
 class GroupExpenseFormScreen extends ConsumerStatefulWidget {
   const GroupExpenseFormScreen({required this.group, super.key});
@@ -43,6 +51,8 @@ class _GroupExpenseFormScreenState
   String? _payerId;
   String? _participantError;
   DateTime _occurredAt = DateTime.now();
+  ReceiptDraft? _receiptDraft;
+  bool _isReceiptAssisted = false;
 
   @override
   void dispose() {
@@ -183,6 +193,151 @@ class _GroupExpenseFormScreenState
     });
   }
 
+  String _formatInputAmount(int amountMinor) {
+    return (amountMinor / 100).toStringAsFixed(2);
+  }
+
+  void _applyItemDraft(
+    ReceiptDraft draft, {
+    required bool receiptAssisted,
+  }) {
+    final merchantName = draft.merchantName.trim();
+
+    setState(() {
+      _receiptDraft = draft;
+      _isReceiptAssisted = receiptAssisted;
+      _subtotalController.text = _formatInputAmount(draft.subtotalMinor);
+      _taxController.text = _formatInputAmount(draft.taxMinor);
+      _serviceChargeController.text = _formatInputAmount(
+        draft.serviceChargeMinor,
+      );
+      _occurredAt = draft.transactionDate ?? _occurredAt;
+
+      if (_titleController.text.trim().isEmpty && merchantName.isNotEmpty) {
+        _titleController.text = merchantName.length <= 100
+            ? merchantName
+            : merchantName.substring(0, 100);
+      }
+    });
+  }
+
+  bool _validateReceiptCurrency(ReceiptDraft draft) {
+    if (draft.currency == widget.group.defaultCurrency) {
+      return true;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'The item currency must be ${widget.group.defaultCurrency}.',
+          style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+
+    return false;
+  }
+
+  Future<void> _openReceiptScanner() async {
+    ref.read(receiptProcessingControllerProvider.notifier).clearImage();
+    ref.read(receiptExtractionControllerProvider.notifier).clearDraft();
+
+    final receipt = await context.push<ReceiptDraft>(AppRoutes.scanReceipt);
+
+    if (receipt == null || !mounted || !_validateReceiptCurrency(receipt)) {
+      return;
+    }
+
+    _applyItemDraft(receipt, receiptAssisted: true);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'The confirmed receipt was added to the group expense.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openManualItemEntry() async {
+    final draft = ReceiptDraft(
+      merchantName: _titleController.text.trim(),
+      transactionDate: _occurredAt,
+      lineItems: const [],
+      subtotalMinor: 0,
+      taxMinor: 0,
+      serviceChargeMinor: 0,
+      totalMinor: 0,
+      currency: widget.group.defaultCurrency,
+      categoryId: 'expense_other',
+      aiAssisted: false,
+    );
+
+    final completedDraft = await context.push<ReceiptDraft>(
+      AppRoutes.reviewReceipt,
+      extra: draft,
+    );
+
+    if (completedDraft == null ||
+        !mounted ||
+        !_validateReceiptCurrency(completedDraft)) {
+      return;
+    }
+
+    _applyItemDraft(completedDraft, receiptAssisted: false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'The item details were added to the group expense.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editReceipt() async {
+    final draft = _receiptDraft;
+
+    if (draft == null) {
+      return;
+    }
+
+    final updatedDraft = await context.push<ReceiptDraft>(
+      AppRoutes.reviewReceipt,
+      extra: draft,
+    );
+
+    if (updatedDraft == null ||
+        !mounted ||
+        !_validateReceiptCurrency(updatedDraft)) {
+      return;
+    }
+
+    _applyItemDraft(
+      updatedDraft,
+      receiptAssisted: _isReceiptAssisted,
+    );
+  }
+
+  void _removeReceipt() {
+    setState(() {
+      _receiptDraft = null;
+      _isReceiptAssisted = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'The item details were removed. '
+          'You can continue with the entered totals.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     final formIsValid = _formKey.currentState?.validate() ?? false;
     final participantsAreValid = _selectedParticipantIds.isNotEmpty;
@@ -210,6 +365,25 @@ class _GroupExpenseFormScreenState
       return;
     }
 
+    final receipt = _receiptDraft;
+
+    if (receipt != null &&
+        (receipt.subtotalMinor != _subtotalMinor ||
+            receipt.taxMinor != _taxMinor ||
+            receipt.serviceChargeMinor != _serviceChargeMinor)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The amounts must match the confirmed receipt. '
+            'Edit the receipt to change them.',
+            style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          ),
+        ),
+      );
+
+      return;
+    }
+
     final payerId = _payerId;
 
     if (payerId == null) {
@@ -218,7 +392,7 @@ class _GroupExpenseFormScreenState
 
     final succeeded = await ref
         .read(groupExpenseControllerProvider.notifier)
-        .createManualExpense(
+        .createExpense(
           groupId: widget.group.id,
           title: _titleController.text,
           payerId: payerId,
@@ -228,6 +402,8 @@ class _GroupExpenseFormScreenState
           serviceChargeMinor: _serviceChargeMinor,
           currency: widget.group.defaultCurrency,
           occurredAt: _occurredAt,
+          lineItems: receipt?.lineItems ?? const <ReceiptLineItem>[],
+          aiAssisted: receipt?.aiAssisted ?? false,
           note: _noteController.text,
         );
 
@@ -300,6 +476,74 @@ class _GroupExpenseFormScreenState
                     ),
                   ),
                   const SizedBox(height: 18),
+                  if (_receiptDraft == null) ...[
+                    OutlinedButton.icon(
+                      onPressed: isSaving ? null : _openReceiptScanner,
+                      style: AppStyles.successActionButton,
+                      icon: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 17,
+                      ),
+                      label: const Text('Scan receipt'),
+                    ),
+                    const SizedBox(height: 13),
+                    FilledButton.icon(
+                      onPressed: isSaving ? null : _openManualItemEntry,
+                      style: AppStyles.primaryActionButton,
+                      icon: const Icon(
+                        Icons.format_list_bulleted,
+                        size: 17,
+                      ),
+                      label: const Text('Add item details'),
+                    ),
+                    const SizedBox(height: 30),
+                  ] else ...[
+                    ReceiptBreakdownCard(
+                      title: _isReceiptAssisted
+                          ? 'Group receipt breakdown'
+                          : 'Group item breakdown',
+                      merchantName: _receiptDraft!.merchantName,
+                      items: _receiptDraft!.lineItems
+                          .map(
+                            (item) => ReceiptBreakdownItem(
+                              name: item.name,
+                              quantity: item.quantity,
+                              unitAmountMinor: item.unitAmountMinor,
+                              subtotalMinor: item.subtotalMinor,
+                              categoryName: PredefinedTransactionCategories.nameFor(
+                                item.categoryId,
+                              ),
+                            ),
+                          )
+                          .toList(growable: false),
+                      subtotalMinor: _receiptDraft!.subtotalMinor,
+                      taxMinor: _receiptDraft!.taxMinor,
+                      serviceChargeMinor: _receiptDraft!.serviceChargeMinor,
+                      onEdit: isSaving ? null : _editReceipt,
+                    ),
+                    const SizedBox(height: 13),
+                    OutlinedButton.icon(
+                      onPressed: isSaving ? null : _removeReceipt,
+                      style: AppStyles.neutralActionButton,
+                      icon: const Icon(Icons.close, size: 17),
+                      label: const Text('Remove item details'),
+                    ),
+                    const SizedBox(height: 30),
+                  ],
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Text(
+                      'Expense details',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 23,
+                        height: 1,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   AppFormFieldShadow(
                     child: TextFormField(
                       controller: _titleController,
@@ -328,6 +572,7 @@ class _GroupExpenseFormScreenState
                     child: TextFormField(
                       controller: _subtotalController,
                       enabled: !isSaving,
+                      readOnly: _receiptDraft != null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -357,6 +602,7 @@ class _GroupExpenseFormScreenState
                     child: TextFormField(
                       controller: _taxController,
                       enabled: !isSaving,
+                      readOnly: _receiptDraft != null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -386,6 +632,7 @@ class _GroupExpenseFormScreenState
                     child: TextFormField(
                       controller: _serviceChargeController,
                       enabled: !isSaving,
+                      readOnly: _receiptDraft != null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),

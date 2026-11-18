@@ -1,5 +1,6 @@
 import '../../domain/entities/group_expense.dart';
 import '../../domain/entities/group_expense_allocation.dart';
+import '../../domain/entities/group_expense_item.dart';
 import '../../domain/repositories/group_expense_repository.dart';
 import '../data_sources/firestore_group_expense_data_source.dart';
 
@@ -25,10 +26,12 @@ class FirestoreGroupExpenseRepository implements GroupExpenseRepository {
   Future<String> createGroupExpense({
     required GroupExpense expense,
     required List<GroupExpenseAllocation> allocations,
+    required List<GroupExpenseItem> items,
   }) {
     return _dataSource.createGroupExpense(
       expense: expense,
       allocations: allocations,
+      items: items,
     );
   }
 }

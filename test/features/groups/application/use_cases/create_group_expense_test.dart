@@ -2,6 +2,7 @@ import 'package:duitwise/features/groups/application/use_cases/create_group_expe
 import 'package:duitwise/features/groups/domain/entities/group_enums.dart';
 import 'package:duitwise/features/groups/domain/entities/group_expense.dart';
 import 'package:duitwise/features/groups/domain/entities/group_expense_allocation.dart';
+import 'package:duitwise/features/groups/domain/entities/group_expense_item.dart';
 import 'package:duitwise/features/groups/domain/repositories/group_expense_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,20 +23,46 @@ void main() {
       _buildAllocation(userId: 'user-2'),
     ];
 
+    const items = <GroupExpenseItem>[];
+
     final expenseId = await createGroupExpense(
       expense: expense,
       allocations: allocations,
+      items: items,
     );
 
     expect(expenseId, 'expense-1');
     expect(repository.createCallCount, 1);
     expect(repository.savedExpense, same(expense));
     expect(repository.savedAllocations, same(allocations));
+    expect(repository.savedItems, same(items));
+  });
+
+  test('creates an expense with valid items', () async {
+    final allocations = [
+      _buildAllocation(userId: 'user-1'),
+      _buildAllocation(userId: 'user-2'),
+    ];
+
+    final items = [_buildItem()];
+
+    final expenseId = await createGroupExpense(
+      expense: expense,
+      allocations: allocations,
+      items: items,
+    );
+
+    expect(expenseId, 'expense-1');
+    expect(repository.savedItems, same(items));
   });
 
   test('rejects an empty allocation list', () {
     expect(
-      () => createGroupExpense(expense: expense, allocations: const []),
+      () => createGroupExpense(
+        expense: expense,
+        allocations: const [],
+        items: const [],
+      ),
       throwsA(isA<ArgumentError>()),
     );
 
@@ -49,7 +76,11 @@ void main() {
     ];
 
     expect(
-      () => createGroupExpense(expense: expense, allocations: allocations),
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: const [],
+      ),
       throwsA(isA<ArgumentError>()),
     );
 
@@ -63,7 +94,11 @@ void main() {
     ];
 
     expect(
-      () => createGroupExpense(expense: expense, allocations: allocations),
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: const [],
+      ),
       throwsA(isA<ArgumentError>()),
     );
 
@@ -77,7 +112,11 @@ void main() {
     ];
 
     expect(
-      () => createGroupExpense(expense: expense, allocations: allocations),
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: const [],
+      ),
       throwsA(isA<ArgumentError>()),
     );
 
@@ -91,7 +130,76 @@ void main() {
     ];
 
     expect(
-      () => createGroupExpense(expense: expense, allocations: allocations),
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: const [],
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    expect(repository.createCallCount, 0);
+  });
+
+  test('rejects duplicate expense item identifiers', () {
+    final allocations = [
+      _buildAllocation(userId: 'user-1'),
+      _buildAllocation(userId: 'user-2'),
+    ];
+
+    final items = [
+      _buildItem(unitAmountMinor: 250, subtotalMinor: 500),
+      _buildItem(unitAmountMinor: 250, subtotalMinor: 500),
+    ];
+
+    expect(
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: items,
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    expect(repository.createCallCount, 0);
+  });
+
+  test('rejects an item linked to another expense', () {
+    final allocations = [
+      _buildAllocation(userId: 'user-1'),
+      _buildAllocation(userId: 'user-2'),
+    ];
+
+    final items = [_buildItem(expenseId: 'expense-2')];
+
+    expect(
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: items,
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    expect(repository.createCallCount, 0);
+  });
+
+  test('rejects an item subtotal that differs from the expense subtotal', () {
+    final allocations = [
+      _buildAllocation(userId: 'user-1'),
+      _buildAllocation(userId: 'user-2'),
+    ];
+
+    final items = [
+      _buildItem(quantity: 1, unitAmountMinor: 900, subtotalMinor: 900),
+    ];
+
+    expect(
+      () => createGroupExpense(
+        expense: expense,
+        allocations: allocations,
+        items: items,
+      ),
       throwsA(isA<ArgumentError>()),
     );
 
@@ -137,19 +245,41 @@ GroupExpenseAllocation _buildAllocation({
   );
 }
 
+GroupExpenseItem _buildItem({
+  String id = 'item-1',
+  String expenseId = 'expense-1',
+  int quantity = 2,
+  int unitAmountMinor = 500,
+  int subtotalMinor = 1000,
+}) {
+  return GroupExpenseItem(
+    id: id,
+    expenseId: expenseId,
+    name: 'Meal',
+    quantity: quantity,
+    unitAmountMinor: unitAmountMinor,
+    subtotalMinor: subtotalMinor,
+    categoryId: 'expense_food',
+    aiSuggested: false,
+  );
+}
+
 class _FakeGroupExpenseRepository implements GroupExpenseRepository {
   int createCallCount = 0;
   GroupExpense? savedExpense;
   List<GroupExpenseAllocation>? savedAllocations;
+  List<GroupExpenseItem>? savedItems;
 
   @override
   Future<String> createGroupExpense({
     required GroupExpense expense,
     required List<GroupExpenseAllocation> allocations,
+    required List<GroupExpenseItem> items,
   }) async {
     createCallCount++;
     savedExpense = expense;
     savedAllocations = allocations;
+    savedItems = items;
 
     return expense.id;
   }

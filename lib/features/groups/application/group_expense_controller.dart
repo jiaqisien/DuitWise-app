@@ -5,8 +5,10 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/domain/constants/money_limits.dart';
 import '../../authentication/application/authentication_providers.dart';
+import '../../receipt_processing/domain/entities/receipt_line_item.dart';
 import '../domain/entities/group_enums.dart';
 import '../domain/entities/group_expense.dart';
+import '../domain/entities/group_expense_item.dart';
 import 'group_expense_providers.dart';
 import 'group_providers.dart';
 
@@ -19,7 +21,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  Future<bool> createManualExpense({
+  Future<bool> createExpense({
     required String groupId,
     required String title,
     required String payerId,
@@ -29,6 +31,8 @@ class GroupExpenseController extends AsyncNotifier<void> {
     required int serviceChargeMinor,
     required String currency,
     required DateTime occurredAt,
+    required List<ReceiptLineItem> lineItems,
+    required bool aiAssisted,
     String? note,
   }) async {
     state = const AsyncLoading();
@@ -104,7 +108,23 @@ class GroupExpenseController extends AsyncNotifier<void> {
         );
       }
 
-      final expenseId = const Uuid().v4();
+      const uuid = Uuid();
+      final expenseId = uuid.v4();
+
+      final items = lineItems
+          .map(
+            (lineItem) => GroupExpenseItem(
+              id: uuid.v4(),
+              expenseId: expenseId,
+              name: lineItem.name,
+              quantity: lineItem.quantity,
+              unitAmountMinor: lineItem.unitAmountMinor,
+              subtotalMinor: lineItem.subtotalMinor,
+              categoryId: lineItem.categoryId,
+              aiSuggested: lineItem.aiSuggested,
+            ),
+          )
+          .toList(growable: false);
 
       final allocations = ref
           .read(equalGroupExpenseSplitCalculatorProvider)
@@ -140,13 +160,15 @@ class GroupExpenseController extends AsyncNotifier<void> {
         settlementStatus: isFullySettled
             ? GroupExpenseSettlementStatus.settled
             : GroupExpenseSettlementStatus.unsettled,
-        aiAssisted: false,
+        aiAssisted:
+            aiAssisted || lineItems.any((lineItem) => lineItem.aiSuggested),
         createdBy: authenticatedUser.uid,
       );
 
       await ref.read(createGroupExpenseProvider)(
         expense: expense,
         allocations: allocations,
+        items: items,
       );
     });
 

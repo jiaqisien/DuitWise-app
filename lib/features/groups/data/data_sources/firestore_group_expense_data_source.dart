@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/group_expense.dart';
 import '../../domain/entities/group_expense_allocation.dart';
+import '../../domain/entities/group_expense_item.dart';
 import '../mappers/group_expense_allocation_mapper.dart';
+import '../mappers/group_expense_item_mapper.dart';
 import '../mappers/group_expense_mapper.dart';
 
 class FirestoreGroupExpenseDataSource {
@@ -40,6 +42,7 @@ class FirestoreGroupExpenseDataSource {
   Future<String> createGroupExpense({
     required GroupExpense expense,
     required List<GroupExpenseAllocation> allocations,
+    required List<GroupExpenseItem> items,
   }) async {
     if (expense.id.isEmpty) {
       throw ArgumentError('The group expense ID is required.');
@@ -51,6 +54,10 @@ class FirestoreGroupExpenseDataSource {
 
     if (allocations.isEmpty) {
       throw ArgumentError('At least one allocation is required.');
+    }
+
+    if (items.length > 100) {
+      throw ArgumentError('An expense cannot contain more than 100 items.');
     }
 
     final expenseDocument = _expenses(expense.groupId).doc(expense.id);
@@ -70,6 +77,15 @@ class FirestoreGroupExpenseDataSource {
       batch.set(allocationDocument, {
         ...GroupExpenseAllocationMapper.toFirestore(allocation),
         'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    for (final item in items) {
+      final itemDocument = expenseDocument.collection('items').doc(item.id);
+
+      batch.set(itemDocument, {
+        ...GroupExpenseItemMapper.toFirestore(item),
+        'createdAt': FieldValue.serverTimestamp(),
       });
     }
 
