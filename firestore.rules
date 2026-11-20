@@ -573,6 +573,49 @@ service cloud.firestore {
         );
     }
 
+    function hasValidGroupExpenseItemFields(expenseId, itemId) {
+      return request.resource.data.keys().hasOnly([
+          'itemId',
+          'expenseId',
+          'name',
+          'quantity',
+          'unitAmountMinor',
+          'subtotalMinor',
+          'categoryId',
+          'aiSuggested',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'itemId',
+          'expenseId',
+          'name',
+          'quantity',
+          'unitAmountMinor',
+          'subtotalMinor',
+          'categoryId',
+          'aiSuggested',
+          'createdAt'
+        ])
+        && request.resource.data.itemId == itemId
+        && request.resource.data.expenseId == expenseId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0
+        && request.resource.data.unitAmountMinor is int
+        && request.resource.data.unitAmountMinor >= 0
+        && request.resource.data.subtotalMinor is int
+        && request.resource.data.subtotalMinor
+          == request.resource.data.unitAmountMinor
+            * request.resource.data.quantity
+        && request.resource.data.categoryId is string
+        && request.resource.data.categoryId.size() > 0
+        && request.resource.data.categoryId.size() <= 50
+        && request.resource.data.aiSuggested is bool
+        && request.resource.data.createdAt == request.time;
+    }
+
     function hasValidGroupAllocationFields(expenseId, userId) {
       return request.resource.data.keys().hasOnly([
           'expenseId',
@@ -827,6 +870,18 @@ service cloud.firestore {
             && getAfter(
               /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
             ).data.participantIds.hasAny([userId]);
+
+          allow update, delete: if false;
+        }
+
+        match /items/{itemId} {
+          allow read: if isActiveGroupMember(groupId);
+
+          allow create: if isActiveGroupMember(groupId)
+            && hasValidGroupExpenseItemFields(expenseId, itemId)
+            && getAfter(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.createdBy == request.auth.uid;
 
           allow update, delete: if false;
         }
