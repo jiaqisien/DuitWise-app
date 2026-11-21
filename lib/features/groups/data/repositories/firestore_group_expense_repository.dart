@@ -23,6 +23,28 @@ class FirestoreGroupExpenseRepository implements GroupExpenseRepository {
   }
 
   @override
+  Future<List<GroupExpenseItem>> getGroupExpenseItems({
+    required String groupId,
+    required String expenseId,
+  }) {
+    return _dataSource.getGroupExpenseItems(
+      groupId: groupId,
+      expenseId: expenseId,
+    );
+  }
+
+  @override
+  Future<List<GroupExpenseAllocation>> getGroupExpenseAllocations({
+    required String groupId,
+    required String expenseId,
+  }) {
+    return _dataSource.getGroupExpenseAllocations(
+      groupId: groupId,
+      expenseId: expenseId,
+    );
+  }
+
+  @override
   Future<String> createGroupExpense({
     required GroupExpense expense,
     required List<GroupExpenseAllocation> allocations,

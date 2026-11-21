@@ -21,8 +21,9 @@ class FirestoreGroupExpenseDataSource {
         .orderBy('occurredAt', descending: true)
         .snapshots()
         .map(
-          (snapshot) =>
-              snapshot.docs.map(GroupExpenseMapper.fromFirestore).toList(),
+          (snapshot) => snapshot.docs
+              .map(GroupExpenseMapper.fromFirestore)
+              .toList(growable: false),
         );
   }
 
@@ -37,6 +38,32 @@ class FirestoreGroupExpenseDataSource {
     }
 
     return GroupExpenseMapper.fromFirestore(document);
+  }
+
+  Future<List<GroupExpenseItem>> getGroupExpenseItems({
+    required String groupId,
+    required String expenseId,
+  }) async {
+    final snapshot = await _expenses(
+      groupId,
+    ).doc(expenseId).collection('items').orderBy('createdAt').get();
+
+    return snapshot.docs
+        .map(GroupExpenseItemMapper.fromFirestore)
+        .toList(growable: false);
+  }
+
+  Future<List<GroupExpenseAllocation>> getGroupExpenseAllocations({
+    required String groupId,
+    required String expenseId,
+  }) async {
+    final snapshot = await _expenses(
+      groupId,
+    ).doc(expenseId).collection('allocations').orderBy('userId').get();
+
+    return snapshot.docs
+        .map(GroupExpenseAllocationMapper.fromFirestore)
+        .toList(growable: false);
   }
 
   Future<String> createGroupExpense({
@@ -61,6 +88,7 @@ class FirestoreGroupExpenseDataSource {
     }
 
     final expenseDocument = _expenses(expense.groupId).doc(expense.id);
+
     final batch = _firestore.batch();
 
     batch.set(expenseDocument, {

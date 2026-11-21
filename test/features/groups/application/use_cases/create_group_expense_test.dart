@@ -293,6 +293,22 @@ class _FakeGroupExpenseRepository implements GroupExpenseRepository {
   }
 
   @override
+  Future<List<GroupExpenseItem>> getGroupExpenseItems({
+    required String groupId,
+    required String expenseId,
+  }) async {
+    return const <GroupExpenseItem>[];
+  }
+
+  @override
+  Future<List<GroupExpenseAllocation>> getGroupExpenseAllocations({
+    required String groupId,
+    required String expenseId,
+  }) async {
+    return const <GroupExpenseAllocation>[];
+  }
+
+  @override
   Stream<List<GroupExpense>> watchGroupExpenses({required String groupId}) {
     return Stream.value(const <GroupExpense>[]);
   }
