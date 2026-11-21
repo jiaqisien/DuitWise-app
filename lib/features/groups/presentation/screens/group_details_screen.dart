@@ -117,7 +117,9 @@ class GroupDetailsScreen extends ConsumerWidget {
                           children: [
                             _GroupInformationCard(
                               group: group,
-                              formattedCreatedDate: _formatDate(group.createdAt),
+                              formattedCreatedDate: _formatDate(
+                                group.createdAt,
+                              ),
                             ),
                             const SizedBox(height: 14),
                             _GroupMembersCard(groupId: group.id),
