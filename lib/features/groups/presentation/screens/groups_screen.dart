@@ -202,6 +202,7 @@ class _Introduction extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SizedBox(height: 3),
         Text(
           'Share expenses together',
           style: TextStyle(
@@ -209,18 +210,6 @@ class _Introduction extends StatelessWidget {
             color: AppColours.ink,
             fontSize: 27,
             letterSpacing: 0.5,
-          ),
-        ),
-        SizedBox(height: 3),
-        Text(
-          'Create a group or join your friends to manage shared expenses.',
-          softWrap: true,
-          style: TextStyle(
-            fontFamily: 'Farsan',
-            color: AppColours.mutedText,
-            fontSize: 20,
-            height: 1.2,
-            letterSpacing: 0.3,
           ),
         ),
       ],
@@ -340,21 +329,19 @@ class _GroupCardState extends State<_GroupCard> {
                         Row(
                           children: [
                             const Icon(
-                              Icons.payments_outlined,
+                              Icons.people_outline_rounded,
                               color: AppColours.mutedText,
                               size: 18,
                             ),
                             const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                '${widget.group.defaultCurrency} shared expenses',
-                                softWrap: true,
-                                style: const TextStyle(
-                                  fontFamily: 'Farsan',
-                                  color: AppColours.mutedText,
-                                  fontSize: 18,
-                                  height: 1,
-                                ),
+                            Text(
+                              '${widget.group.memberCount} '
+                              '${widget.group.memberCount == 1 ? 'member' : 'members'}',
+                              style: const TextStyle(
+                                fontFamily: 'Farsan',
+                                color: AppColours.mutedText,
+                                fontSize: 18,
+                                height: 1,
                               ),
                             ),
                           ],

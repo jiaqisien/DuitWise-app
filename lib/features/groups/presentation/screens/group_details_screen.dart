@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../../app/router.dart';
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/presentation/widgets/app_detail_row.dart';
@@ -20,8 +19,7 @@ import '../../../authentication/application/authentication_providers.dart';
 import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
 import '../../application/group_invitation_providers.dart';
 import '../../domain/entities/group_invitation.dart';
-import '../../application/group_expense_providers.dart';
-import '../widgets/group_expense_list_tile.dart';
+import 'group_expenses_screen.dart';
 
 class GroupDetailsScreen extends ConsumerWidget {
   const GroupDetailsScreen({required this.group, super.key});
@@ -54,10 +52,6 @@ class GroupDetailsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _openExpenseForm(BuildContext context) async {
-    await context.push<bool>(AppRoutes.addGroupExpense, extra: group);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUserId = ref.watch(authenticationStateProvider).value?.uid;
@@ -66,84 +60,122 @@ class GroupDetailsScreen extends ConsumerWidget {
     return AppPageScaffold(
       title: 'Group details',
       onBack: () => context.pop(),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(33, 30, 20, 40),
-        children: [
-          _EntranceAnimation(child: _GroupSummaryCard(group: group)),
-          const SizedBox(height: 20),
-
-          _EntranceAnimation(
-            duration: const Duration(milliseconds: 350),
-            child: OutlinedButton.icon(
-              onPressed: () {
-                _openExpenseForm(context);
-              },
-              style: AppStyles.successActionButton,
-              icon: const Icon(Icons.receipt_long_outlined, size: 17),
-              label: const Text('Add group expense'),
+      child: DefaultTabController(
+        length: 2,
+        initialIndex: 0,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+              child: _EntranceAnimation(
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: AppStyles.outlinedSurface(
+                    color: AppColours.white,
+                    radius: 19,
+                  ),
+                  child: TabBar(
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
+                    labelColor: AppColours.ink,
+                    unselectedLabelColor: AppColours.mutedText,
+                    overlayColor: WidgetStatePropertyAll(
+                      AppColours.signInYellow.withValues(alpha: 0.12),
+                    ),
+                    indicator: BoxDecoration(
+                      color: AppColours.signInYellow,
+                      border: Border.all(color: AppColours.ink, width: 1),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    labelStyle: const TextStyle(
+                      fontFamily: 'Farsan',
+                      fontSize: 19,
+                      letterSpacing: 0.5,
+                    ),
+                    unselectedLabelStyle: const TextStyle(
+                      fontFamily: 'Farsan',
+                      fontSize: 19,
+                      letterSpacing: 0.5,
+                    ),
+                    tabs: const [
+                      Tab(height: 34, text: 'Members'),
+                      Tab(height: 34, text: 'Expenses'),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          _EntranceAnimation(
-            duration: const Duration(milliseconds: 560),
-            child: FilledButton.icon(
-              onPressed: () {
-                _showInvitationDialog(context, ref);
-              },
-              style: AppStyles.primaryActionButton,
-              icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
-              label: const Text('Invite members'),
+            const SizedBox(height: 8),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  Column(
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(33, 20, 20, 24),
+                          children: [
+                            _GroupInformationCard(
+                              group: group,
+                              formattedCreatedDate: _formatDate(group.createdAt),
+                            ),
+                            const SizedBox(height: 14),
+                            _GroupMembersCard(groupId: group.id),
+                            if (isGroupOwner) ...[
+                              const SizedBox(height: 14),
+                              _ActiveInvitationsCard(groupId: group.id),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (isGroupOwner)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(17, 11, 17, 14),
+                          decoration: const BoxDecoration(
+                            color: AppColours.background,
+                            border: Border(
+                              top: BorderSide(
+                                color: AppColours.progressTrack,
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              _showInvitationDialog(context, ref);
+                            },
+                            style: AppStyles.successActionButton,
+                            icon: const Icon(
+                              Icons.person_add_alt_1_outlined,
+                              size: 17,
+                            ),
+                            label: const Text('Invite members'),
+                          ),
+                        ),
+                    ],
+                  ),
+                  _GroupExpensesCard(group: group),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          _EntranceAnimation(
-            duration: const Duration(milliseconds: 400),
-            child: _GroupInformationCard(
-              group: group,
-              formattedCreatedDate: _formatDate(group.createdAt),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          _EntranceAnimation(
-            duration: const Duration(milliseconds: 440),
-            child: _GroupExpensesCard(group: group),
-          ),
-          const SizedBox(height: 14),
-
-          _EntranceAnimation(
-            duration: const Duration(milliseconds: 480),
-            child: _GroupMembersCard(groupId: group.id),
-          ),
-
-          if (isGroupOwner) ...[
-            const SizedBox(height: 14),
-            _EntranceAnimation(
-              duration: const Duration(milliseconds: 520),
-              child: _ActiveInvitationsCard(groupId: group.id),
-            ),
-            const SizedBox(height: 28),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
 class _EntranceAnimation extends StatelessWidget {
-  const _EntranceAnimation({
-    required this.child,
-    this.duration = const Duration(milliseconds: 300),
-  });
+  const _EntranceAnimation({required this.child});
 
   final Widget child;
-  final Duration duration;
 
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
-      duration: duration,
+      duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
       builder: (context, value, animatedChild) {
         return Opacity(
@@ -155,104 +187,6 @@ class _EntranceAnimation extends StatelessWidget {
         );
       },
       child: child,
-    );
-  }
-}
-
-class _GroupSummaryCard extends StatelessWidget {
-  const _GroupSummaryCard({required this.group});
-
-  final ExpenseGroup group;
-
-  @override
-  Widget build(BuildContext context) {
-    final isActive = group.status == GroupStatus.active;
-    final statusColour = isActive ? AppColours.activeGreen : AppColours.ink;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 142),
-      decoration: AppStyles.outlinedSurface(
-        color: AppColours.white,
-        radius: 19,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: const BoxDecoration(
-                color: AppColours.paleYellow,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.groups_rounded,
-                color: AppColours.ink,
-                size: 25,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              group.name,
-              softWrap: true,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Farsan',
-                color: AppColours.ink,
-                fontSize: 25,
-                height: 1,
-                letterSpacing: 0.7,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Shared expense group',
-              softWrap: true,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Farsan',
-                color: AppColours.mutedText,
-                fontSize: 18,
-                height: 1,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColours.white,
-                border: Border.all(color: statusColour, width: 1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isActive ? Icons.check : Icons.archive_outlined,
-                    color: statusColour,
-                    size: 14,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    isActive ? 'Active' : 'Archived',
-                    style: TextStyle(
-                      fontFamily: 'Farsan',
-                      color: statusColour,
-                      fontSize: 18,
-                      height: 1,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -275,6 +209,16 @@ class _GroupInformationCard extends StatelessWidget {
       ),
       child: Column(
         children: [
+          AppDetailRow(
+            icon: Icons.groups_rounded,
+            label: 'Group name',
+            value: group.name,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
           AppDetailRow(
             icon: Icons.payments_outlined,
             label: 'Default currency',
@@ -306,209 +250,14 @@ class _GroupInformationCard extends StatelessWidget {
   }
 }
 
-class _GroupExpensesCard extends ConsumerWidget {
+class _GroupExpensesCard extends StatelessWidget {
   const _GroupExpensesCard({required this.group});
 
   final ExpenseGroup group;
 
-  String _payerName(List<GroupMember> members, String payerId) {
-    for (final member in members) {
-      if (member.userId == payerId) {
-        return member.displayNameSnapshot;
-      }
-    }
-
-    return 'Group member';
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final expensesValue = ref.watch(groupExpensesProvider(group.id));
-    final members =
-        ref.watch(groupMembersProvider(group.id)).value ??
-        const <GroupMember>[];
-    final expenseCount = expensesValue.value?.length ?? 0;
-
-    return Container(
-      decoration: AppStyles.outlinedSurface(
-        color: AppColours.white,
-        radius: 19,
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Group expenses',
-                    style: TextStyle(
-                      fontFamily: 'Farsan',
-                      color: AppColours.ink,
-                      fontSize: 22,
-                      height: 1,
-                      letterSpacing: 0.7,
-                    ),
-                  ),
-                ),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 28),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColours.signInYellow,
-                    border: Border.all(color: AppColours.ink, width: 1),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    expenseCount.toString(),
-                    style: const TextStyle(
-                      fontFamily: 'Farsan',
-                      color: AppColours.ink,
-                      fontSize: 17,
-                      height: 1,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColours.progressTrack,
-          ),
-          expensesValue.when(
-            loading: () => const SizedBox(
-              height: 110,
-              child: Center(
-                child: CircularProgressIndicator(
-                  color: AppColours.signInYellow,
-                  strokeWidth: 3,
-                ),
-              ),
-            ),
-            error: (error, stackTrace) {
-              debugPrint('Group expenses error: $error');
-              debugPrintStack(
-                label: 'Group expenses stack trace',
-                stackTrace: stackTrace,
-              );
-
-              return Padding(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      color: AppColours.deleteRed,
-                      size: 34,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Unable to load group expenses.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Farsan',
-                        color: AppColours.ink,
-                        fontSize: 18,
-                      ),
-                    ),
-                    const SizedBox(height: 13),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        ref.invalidate(groupExpensesProvider(group.id));
-                      },
-                      style: AppStyles.neutralActionButton,
-                      icon: const Icon(Icons.refresh_rounded, size: 17),
-                      label: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              );
-            },
-            data: (expenses) {
-              if (expenses.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.receipt_long_outlined,
-                        color: AppColours.mutedText,
-                        size: 30,
-                      ),
-                      SizedBox(height: 7),
-                      Text(
-                        'No group expenses yet.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.mutedText,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              final previewExpenses = expenses.take(5).toList(growable: false);
-
-              return Column(
-                children: [
-                  for (
-                    var index = 0;
-                    index < previewExpenses.length;
-                    index++
-                  ) ...[
-                    GroupExpenseListTile(
-                      expense: previewExpenses[index],
-                      payerName: _payerName(
-                        members,
-                        previewExpenses[index].payerId,
-                      ),
-                    ),
-                    if (index != previewExpenses.length - 1)
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: AppColours.progressTrack,
-                      ),
-                  ],
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColours.progressTrack,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          context.push<void>(
-                            AppRoutes.groupExpenses,
-                            extra: group,
-                          );
-                        },
-                        style: AppStyles.neutralActionButton,
-                        icon: const Icon(Icons.list_alt_outlined, size: 17),
-                        label: const Text('View all expenses'),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
+  Widget build(BuildContext context) {
+    return GroupExpensesScreen(group: group, embedded: true);
   }
 }
 
