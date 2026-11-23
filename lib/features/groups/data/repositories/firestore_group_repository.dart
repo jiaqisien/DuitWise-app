@@ -1,4 +1,5 @@
 import '../../domain/entities/expense_group.dart';
+import '../../domain/entities/group_guest.dart';
 import '../../domain/entities/group_member.dart';
 import '../../domain/repositories/group_repository.dart';
 import '../data_sources/firestore_group_data_source.dart';
@@ -24,6 +25,11 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Stream<List<GroupGuest>> watchGroupGuests({required String groupId}) {
+    return _dataSource.watchGroupGuests(groupId: groupId);
+  }
+
+  @override
   Future<String> createGroup({
     required ExpenseGroup group,
     required GroupMember ownerMembership,
@@ -31,6 +37,32 @@ class FirestoreGroupRepository implements GroupRepository {
     return _dataSource.createGroup(
       group: group,
       ownerMembership: ownerMembership,
+    );
+  }
+
+  @override
+  Future<String> createGroupGuest({
+    required String groupId,
+    required String displayName,
+    required String createdBy,
+  }) {
+    return _dataSource.createGroupGuest(
+      groupId: groupId,
+      displayName: displayName,
+      createdBy: createdBy,
+    );
+  }
+
+  @override
+  Future<void> linkGroupGuest({
+    required String groupId,
+    required String guestId,
+    required String linkedUserId,
+  }) {
+    return _dataSource.linkGroupGuest(
+      groupId: groupId,
+      guestId: guestId,
+      linkedUserId: linkedUserId,
     );
   }
 }

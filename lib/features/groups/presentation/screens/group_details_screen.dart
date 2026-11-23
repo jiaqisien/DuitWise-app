@@ -19,6 +19,7 @@ import '../../../authentication/application/authentication_providers.dart';
 import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
 import '../../application/group_invitation_providers.dart';
 import '../../domain/entities/group_invitation.dart';
+import '../../domain/entities/group_guest.dart';
 import 'group_expenses_screen.dart';
 
 class GroupDetailsScreen extends ConsumerWidget {
@@ -49,6 +50,29 @@ class GroupDetailsScreen extends ConsumerWidget {
       builder: (dialogContext) {
         return _CreateInvitationDialog(groupId: group.id);
       },
+    );
+  }
+
+  Future<void> _showGuestDialog(BuildContext context, WidgetRef ref) async {
+    final created = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return _CreateGuestDialog(groupId: group.id);
+      },
+    );
+
+    if (created != true || !context.mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Guest participant added successfully.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
     );
   }
 
@@ -123,6 +147,11 @@ class GroupDetailsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 14),
                             _GroupMembersCard(groupId: group.id),
+                            const SizedBox(height: 14),
+                            _GroupGuestsCard(
+                              groupId: group.id,
+                              isGroupOwner: isGroupOwner,
+                            ),
                             if (isGroupOwner) ...[
                               const SizedBox(height: 14),
                               _ActiveInvitationsCard(groupId: group.id),
@@ -130,31 +159,49 @@ class GroupDetailsScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (isGroupOwner)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(17, 11, 17, 14),
-                          decoration: const BoxDecoration(
-                            color: AppColours.background,
-                            border: Border(
-                              top: BorderSide(
-                                color: AppColours.progressTrack,
-                                width: 1,
-                              ),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(17, 11, 17, 14),
+                        decoration: const BoxDecoration(
+                          color: AppColours.background,
+                          border: Border(
+                            top: BorderSide(
+                              color: AppColours.progressTrack,
+                              width: 1,
                             ),
-                          ),
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              _showInvitationDialog(context, ref);
-                            },
-                            style: AppStyles.successActionButton,
-                            icon: const Icon(
-                              Icons.person_add_alt_1_outlined,
-                              size: 17,
-                            ),
-                            label: const Text('Invite members'),
                           ),
                         ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                _showGuestDialog(context, ref);
+                              },
+                              style: AppStyles.successActionButton,
+                              icon: const Icon(
+                                Icons.person_add_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('Add guest participant'),
+                            ),
+                            if (isGroupOwner) ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  _showInvitationDialog(context, ref);
+                                },
+                                style: AppStyles.neutralActionButton,
+                                icon: const Icon(
+                                  Icons.person_add_alt_1_outlined,
+                                  size: 17,
+                                ),
+                                label: const Text('Invite registered member'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   _GroupExpensesCard(group: group),
@@ -401,6 +448,746 @@ class _GroupMembersCard extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _GroupGuestsCard extends ConsumerWidget {
+  const _GroupGuestsCard({required this.groupId, required this.isGroupOwner});
+
+  final String groupId;
+  final bool isGroupOwner;
+
+  Future<void> _showLinkDialog(
+    BuildContext context,
+    WidgetRef ref,
+    GroupGuest guest,
+    List<GroupMember> availableMembers,
+  ) async {
+    final linked = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return _LinkGuestDialog(
+          groupId: groupId,
+          guest: guest,
+          members: availableMembers,
+        );
+      },
+    );
+
+    if (linked != true || !context.mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Guest linked to the registered member.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final guestsValue = ref.watch(groupGuestsProvider(groupId));
+    final members =
+        ref.watch(groupMembersProvider(groupId)).value ?? const <GroupMember>[];
+
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: guestsValue.when(
+        loading: () => const SizedBox(
+          height: 100,
+          child: Center(
+            child: CircularProgressIndicator(
+              color: AppColours.signInYellow,
+              strokeWidth: 3,
+            ),
+          ),
+        ),
+        error: (error, stackTrace) {
+          debugPrint('Group guests error: $error');
+
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const Text(
+                  'Unable to load guest participants.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.deleteRed,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    ref.invalidate(groupGuestsProvider(groupId));
+                  },
+                  style: AppStyles.neutralActionButton,
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('Try again'),
+                ),
+              ],
+            ),
+          );
+        },
+        data: (guests) {
+          final linkedUserIds = guests
+              .map((guest) => guest.linkedUserId)
+              .whereType<String>()
+              .toSet();
+
+          final availableMembers = members
+              .where(
+                (member) =>
+                    member.status == GroupMemberStatus.active &&
+                    member.role == GroupMemberRole.member &&
+                    !linkedUserIds.contains(member.userId),
+              )
+              .toList();
+
+          String? linkedMemberName(GroupGuest guest) {
+            final linkedUserId = guest.linkedUserId;
+
+            if (linkedUserId == null) {
+              return null;
+            }
+
+            for (final member in members) {
+              if (member.userId == linkedUserId) {
+                return member.displayNameSnapshot;
+              }
+            }
+
+            return 'Registered member';
+          }
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Guest participants',
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 22,
+                              height: 1,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Guests can share expenses without an account.',
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.mutedText,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 28),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColours.signInYellow,
+                        border: Border.all(color: AppColours.ink, width: 1),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        guests.length.toString(),
+                        style: const TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 17,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColours.progressTrack,
+              ),
+              if (guests.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Text(
+                    'No guest participants added.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.mutedText,
+                      fontSize: 18,
+                    ),
+                  ),
+                )
+              else
+                for (var index = 0; index < guests.length; index++) ...[
+                  _GroupGuestRow(
+                    guest: guests[index],
+                    linkedMemberName: linkedMemberName(guests[index]),
+                    onLink:
+                        isGroupOwner &&
+                            guests[index].active &&
+                            availableMembers.isNotEmpty
+                        ? () {
+                            _showLinkDialog(
+                              context,
+                              ref,
+                              guests[index],
+                              availableMembers,
+                            );
+                          }
+                        : null,
+                  ),
+                  if (index != guests.length - 1)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColours.progressTrack,
+                    ),
+                ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _GroupGuestRow extends StatelessWidget {
+  const _GroupGuestRow({
+    required this.guest,
+    required this.linkedMemberName,
+    required this.onLink,
+  });
+
+  final GroupGuest guest;
+  final String? linkedMemberName;
+  final VoidCallback? onLink;
+
+  String get _initial {
+    final name = guest.displayName.trim();
+
+    if (name.isEmpty) {
+      return '?';
+    }
+
+    return name[0].toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLinked = guest.linkedUserId != null;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              _initial,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 21,
+                height: 1,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  guest.displayName,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 19,
+                    height: 1.1,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isLinked
+                      ? 'Linked to ${linkedMemberName ?? 'registered member'}'
+                      : 'Not linked to an account',
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onLink != null)
+            IconButton(
+              tooltip: 'Link to member',
+              visualDensity: VisualDensity.compact,
+              onPressed: onLink,
+              icon: const Icon(
+                Icons.link_rounded,
+                color: AppColours.ink,
+                size: 21,
+              ),
+            ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(
+              color: isLinked ? AppColours.signInYellow : AppColours.white,
+              border: Border.all(color: AppColours.ink, width: 1),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              isLinked ? 'Linked' : 'Guest',
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 15,
+                height: 1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinkGuestDialog extends ConsumerStatefulWidget {
+  const _LinkGuestDialog({
+    required this.groupId,
+    required this.guest,
+    required this.members,
+  });
+
+  final String groupId;
+  final GroupGuest guest;
+  final List<GroupMember> members;
+
+  @override
+  ConsumerState<_LinkGuestDialog> createState() {
+    return _LinkGuestDialogState();
+  }
+}
+
+class _LinkGuestDialogState extends ConsumerState<_LinkGuestDialog> {
+  String? _selectedUserId;
+  bool _isSaving = false;
+  String? _savingError;
+
+  Future<void> _linkGuest() async {
+    final selectedUserId = _selectedUserId;
+
+    if (selectedUserId == null) {
+      setState(() {
+        _savingError = 'Select the registered member.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _savingError = null;
+    });
+
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .linkGroupGuest(
+            groupId: widget.groupId,
+            guestId: widget.guest.guestId,
+            linkedUserId: selectedUserId,
+          );
+
+      if (!mounted) {
+        return;
+      }
+
+      Navigator.of(context).pop(true);
+    } catch (error, stackTrace) {
+      debugPrint('Link group guest error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isSaving = false;
+        _savingError = 'Unable to link the guest. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: AppColours.paleYellow,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Link guest',
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 28,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _isSaving
+                        ? null
+                        : () {
+                            Navigator.of(context).pop();
+                          },
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColours.ink,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Link ${widget.guest.displayName} to a registered member.',
+                style: const TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.mutedText,
+                  fontSize: 18,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 24),
+              AppFormFieldShadow(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedUserId,
+                  isExpanded: true,
+                  menuMaxHeight: 250,
+                  decoration: AppStyles.formFieldDecoration(
+                    labelText: 'Registered member',
+                  ),
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 18,
+                  ),
+                  items: widget.members
+                      .map(
+                        (member) => DropdownMenuItem<String>(
+                          value: member.userId,
+                          child: Text(
+                            member.displayNameSnapshot,
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              fontSize: 18,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _isSaving
+                      ? null
+                      : (value) {
+                          setState(() {
+                            _selectedUserId = value;
+                            _savingError = null;
+                          });
+                        },
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'This guest will no longer appear in new expenses. '
+                'Previous expenses will remain linked to the member.',
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.mutedText,
+                  fontSize: 16,
+                  height: 1.2,
+                ),
+              ),
+              if (_savingError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _savingError!,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.deleteRed,
+                    fontSize: 17,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _isSaving ? null : _linkGuest,
+                style: AppStyles.primaryActionButton,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          color: AppColours.ink,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.link_rounded, size: 18),
+                label: Text(_isSaving ? 'Linking...' : 'Link guest'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateGuestDialog extends ConsumerStatefulWidget {
+  const _CreateGuestDialog({required this.groupId});
+
+  final String groupId;
+
+  @override
+  ConsumerState<_CreateGuestDialog> createState() {
+    return _CreateGuestDialogState();
+  }
+}
+
+class _CreateGuestDialogState extends ConsumerState<_CreateGuestDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+
+  bool _isSaving = false;
+  String? _savingError;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  String? _validateName(String? value) {
+    final name = value?.trim() ?? '';
+
+    if (name.isEmpty) {
+      return 'Enter the guest name.';
+    }
+
+    if (name.length > 100) {
+      return 'The name cannot exceed 100 characters.';
+    }
+
+    return null;
+  }
+
+  Future<void> _saveGuest() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final userId = ref.read(authenticationStateProvider).value?.uid;
+
+    if (userId == null) {
+      setState(() {
+        _savingError = 'You must be signed in.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _savingError = null;
+    });
+
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .createGroupGuest(
+            groupId: widget.groupId,
+            displayName: _nameController.text,
+            createdBy: userId,
+          );
+
+      if (!mounted) {
+        return;
+      }
+
+      Navigator.of(context).pop(true);
+    } catch (error, stackTrace) {
+      debugPrint('Create group guest error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isSaving = false;
+        _savingError = 'Unable to add the guest. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: AppColours.paleYellow,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Add guest',
+                        style: TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 28,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _isSaving
+                          ? null
+                          : () {
+                              Navigator.of(context).pop();
+                            },
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColours.ink,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Use a guest for someone who has not joined DuitWise.',
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 18,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                AppFormFieldShadow(
+                  child: TextFormField(
+                    controller: _nameController,
+                    enabled: !_isSaving,
+                    autofocus: true,
+                    maxLength: 100,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 18,
+                    ),
+                    decoration: AppStyles.formFieldDecoration(
+                      labelText: 'Guest name',
+                    ),
+                    validator: _validateName,
+                    onFieldSubmitted: (_) {
+                      if (!_isSaving) {
+                        _saveGuest();
+                      }
+                    },
+                  ),
+                ),
+                if (_savingError != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _savingError!,
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.deleteRed,
+                      fontSize: 17,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _isSaving ? null : _saveGuest,
+                  style: AppStyles.primaryActionButton,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            color: AppColours.ink,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.person_add_outlined, size: 18),
+                  label: Text(_isSaving ? 'Adding...' : 'Add guest'),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

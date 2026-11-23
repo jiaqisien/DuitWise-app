@@ -19,6 +19,7 @@ import '../../application/group_providers.dart';
 import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_enums.dart';
 import '../../domain/entities/group_member.dart';
+import '../../domain/entities/group_guest.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../../receipt_processing/application/receipt_extraction_controller.dart';
 import '../../../receipt_processing/application/receipt_processing_controller.dart';
@@ -197,10 +198,7 @@ class _GroupExpenseFormScreenState
     return (amountMinor / 100).toStringAsFixed(2);
   }
 
-  void _applyItemDraft(
-    ReceiptDraft draft, {
-    required bool receiptAssisted,
-  }) {
+  void _applyItemDraft(ReceiptDraft draft, {required bool receiptAssisted}) {
     final merchantName = draft.merchantName.trim();
 
     setState(() {
@@ -315,10 +313,7 @@ class _GroupExpenseFormScreenState
       return;
     }
 
-    _applyItemDraft(
-      updatedDraft,
-      receiptAssisted: _isReceiptAssisted,
-    );
+    _applyItemDraft(updatedDraft, receiptAssisted: _isReceiptAssisted);
   }
 
   void _removeReceipt() {
@@ -438,6 +433,7 @@ class _GroupExpenseFormScreenState
   @override
   Widget build(BuildContext context) {
     final membersValue = ref.watch(groupMembersProvider(widget.group.id));
+    final guestsValue = ref.watch(groupGuestsProvider(widget.group.id));
     final controllerState = ref.watch(groupExpenseControllerProvider);
     final isSaving = controllerState.isLoading;
 
@@ -447,8 +443,16 @@ class _GroupExpenseFormScreenState
             .toList() ??
         const <GroupMember>[];
 
+    final activeGuests =
+        guestsValue.value?.where((guest) => guest.active).toList() ??
+        const <GroupGuest>[];
+
     final canSave =
-        !isSaving && !membersValue.isLoading && !membersValue.hasError;
+        !isSaving &&
+        !membersValue.isLoading &&
+        !membersValue.hasError &&
+        !guestsValue.isLoading &&
+        !guestsValue.hasError;
 
     return AppPageScaffold(
       title: 'Add group expense',
@@ -490,10 +494,7 @@ class _GroupExpenseFormScreenState
                     FilledButton.icon(
                       onPressed: isSaving ? null : _openManualItemEntry,
                       style: AppStyles.primaryActionButton,
-                      icon: const Icon(
-                        Icons.format_list_bulleted,
-                        size: 17,
-                      ),
+                      icon: const Icon(Icons.format_list_bulleted, size: 17),
                       label: const Text('Add item details'),
                     ),
                     const SizedBox(height: 30),
@@ -510,9 +511,10 @@ class _GroupExpenseFormScreenState
                               quantity: item.quantity,
                               unitAmountMinor: item.unitAmountMinor,
                               subtotalMinor: item.subtotalMinor,
-                              categoryName: PredefinedTransactionCategories.nameFor(
-                                item.categoryId,
-                              ),
+                              categoryName:
+                                  PredefinedTransactionCategories.nameFor(
+                                    item.categoryId,
+                                  ),
                             ),
                           )
                           .toList(growable: false),
@@ -719,12 +721,13 @@ class _GroupExpenseFormScreenState
                   const SizedBox(height: 26),
                   _ParticipantSelectionCard(
                     members: activeMembers,
+                    guests: activeGuests,
                     selectedParticipantIds: _selectedParticipantIds,
                     errorText: _participantError,
                     enabled: !isSaving,
                     onChanged: _toggleParticipant,
                   ),
-                  if (membersValue.isLoading) ...[
+                  if (membersValue.isLoading || guestsValue.isLoading) ...[
                     const SizedBox(height: 14),
                     const Center(
                       child: CircularProgressIndicator(
@@ -733,10 +736,10 @@ class _GroupExpenseFormScreenState
                       ),
                     ),
                   ],
-                  if (membersValue.hasError) ...[
+                  if (membersValue.hasError || guestsValue.hasError) ...[
                     const SizedBox(height: 14),
                     const Text(
-                      'Unable to load the group members.',
+                      'Unable to load the group participants.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Farsan',
@@ -748,6 +751,7 @@ class _GroupExpenseFormScreenState
                     OutlinedButton.icon(
                       onPressed: () {
                         ref.invalidate(groupMembersProvider(widget.group.id));
+                        ref.invalidate(groupGuestsProvider(widget.group.id));
                       },
                       style: AppStyles.neutralActionButton,
                       icon: const Icon(Icons.refresh_rounded, size: 17),
@@ -878,9 +882,22 @@ class _TotalPreviewCard extends StatelessWidget {
   }
 }
 
+class _ParticipantOption {
+  const _ParticipantOption({
+    required this.id,
+    required this.name,
+    required this.description,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+}
+
 class _ParticipantSelectionCard extends StatelessWidget {
   const _ParticipantSelectionCard({
     required this.members,
+    required this.guests,
     required this.selectedParticipantIds,
     required this.errorText,
     required this.enabled,
@@ -888,13 +905,31 @@ class _ParticipantSelectionCard extends StatelessWidget {
   });
 
   final List<GroupMember> members;
+  final List<GroupGuest> guests;
   final Set<String> selectedParticipantIds;
   final String? errorText;
   final bool enabled;
-  final void Function(String userId, bool selected) onChanged;
+  final void Function(String participantId, bool selected) onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final participants = <_ParticipantOption>[
+      for (final member in members)
+        _ParticipantOption(
+          id: member.userId,
+          name: member.displayNameSnapshot,
+          description: member.role == GroupMemberRole.owner
+              ? 'Group owner'
+              : 'Group member',
+        ),
+      for (final guest in guests)
+        _ParticipantOption(
+          id: guest.guestId,
+          name: guest.displayName,
+          description: 'Guest participant',
+        ),
+    ];
+
     return Material(
       color: AppColours.white,
       elevation: 4,
@@ -923,8 +958,7 @@ class _ParticipantSelectionCard extends StatelessWidget {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  'Select everyone sharing this expense.',
-                  softWrap: true,
+                  'Select the members and guests sharing this expense.',
                   style: TextStyle(
                     fontFamily: 'Farsan',
                     color: AppColours.mutedText,
@@ -939,11 +973,11 @@ class _ParticipantSelectionCard extends StatelessWidget {
             thickness: 1,
             color: AppColours.progressTrack,
           ),
-          if (members.isEmpty)
+          if (participants.isEmpty)
             const Padding(
               padding: EdgeInsets.all(18),
               child: Text(
-                'No active group members are available.',
+                'No active participants are available.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Farsan',
@@ -953,9 +987,9 @@ class _ParticipantSelectionCard extends StatelessWidget {
               ),
             )
           else
-            for (var index = 0; index < members.length; index++) ...[
+            for (var index = 0; index < participants.length; index++) ...[
               CheckboxListTile(
-                value: selectedParticipantIds.contains(members[index].userId),
+                value: selectedParticipantIds.contains(participants[index].id),
                 enabled: enabled,
                 dense: true,
                 controlAffinity: ListTileControlAffinity.leading,
@@ -963,8 +997,7 @@ class _ParticipantSelectionCard extends StatelessWidget {
                 checkColor: AppColours.ink,
                 side: const BorderSide(color: AppColours.ink, width: 1),
                 title: Text(
-                  members[index].displayNameSnapshot,
-                  softWrap: true,
+                  participants[index].name,
                   style: const TextStyle(
                     fontFamily: 'Farsan',
                     color: AppColours.ink,
@@ -973,9 +1006,7 @@ class _ParticipantSelectionCard extends StatelessWidget {
                   ),
                 ),
                 subtitle: Text(
-                  members[index].role == GroupMemberRole.owner
-                      ? 'Group owner'
-                      : 'Group member',
+                  participants[index].description,
                   style: const TextStyle(
                     fontFamily: 'Farsan',
                     color: AppColours.mutedText,
@@ -983,10 +1014,10 @@ class _ParticipantSelectionCard extends StatelessWidget {
                   ),
                 ),
                 onChanged: (selected) {
-                  onChanged(members[index].userId, selected ?? false);
+                  onChanged(participants[index].id, selected ?? false);
                 },
               ),
-              if (index != members.length - 1)
+              if (index != participants.length - 1)
                 const Divider(
                   height: 1,
                   thickness: 1,

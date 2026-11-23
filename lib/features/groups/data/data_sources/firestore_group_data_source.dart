@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/expense_group.dart';
+import '../../domain/entities/group_guest.dart';
 import '../../domain/entities/group_member.dart';
 import '../mappers/expense_group_mapper.dart';
+import '../mappers/group_guest_mapper.dart';
 import '../mappers/group_member_mapper.dart';
 
 class FirestoreGroupDataSource {
@@ -75,6 +77,22 @@ class FirestoreGroupDataSource {
         );
   }
 
+  Stream<List<GroupGuest>> watchGroupGuests({required String groupId}) {
+    return _groups.doc(groupId).collection('guests').snapshots().map((
+      snapshot,
+    ) {
+      final guests = snapshot.docs.map(GroupGuestMapper.fromFirestore).toList();
+
+      guests.sort(
+        (first, second) => first.displayName.toLowerCase().compareTo(
+          second.displayName.toLowerCase(),
+        ),
+      );
+
+      return guests;
+    });
+  }
+
   Future<String> createGroup({
     required ExpenseGroup group,
     required GroupMember ownerMembership,
@@ -102,5 +120,60 @@ class FirestoreGroupDataSource {
     await batch.commit();
 
     return groupDocument.id;
+  }
+
+  Future<String> createGroupGuest({
+    required String groupId,
+    required String displayName,
+    required String createdBy,
+  }) async {
+    final trimmedDisplayName = displayName.trim();
+
+    if (trimmedDisplayName.isEmpty) {
+      throw ArgumentError('The guest name is required.');
+    }
+
+    final guestDocument = _groups.doc(groupId).collection('guests').doc();
+
+    final guest = GroupGuest(
+      guestId: guestDocument.id,
+      groupId: groupId,
+      displayName: trimmedDisplayName,
+      createdBy: createdBy,
+      active: true,
+    );
+
+    await guestDocument.set({
+      ...GroupGuestMapper.toFirestore(guest),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    return guestDocument.id;
+  }
+
+  Future<void> linkGroupGuest({
+    required String groupId,
+    required String guestId,
+    required String linkedUserId,
+  }) async {
+    if (groupId.isEmpty) {
+      throw ArgumentError('The group is required.');
+    }
+
+    if (guestId.isEmpty) {
+      throw ArgumentError('The guest is required.');
+    }
+
+    if (linkedUserId.isEmpty) {
+      throw ArgumentError('The registered member is required.');
+    }
+
+    await _groups.doc(groupId).collection('guests').doc(guestId).update({
+      'linkedUserId': linkedUserId,
+      'linkedAt': FieldValue.serverTimestamp(),
+      'active': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 }

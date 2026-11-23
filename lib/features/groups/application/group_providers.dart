@@ -6,6 +6,7 @@ import '../data/data_sources/firestore_group_data_source.dart';
 import '../data/repositories/firestore_group_repository.dart';
 import '../domain/entities/expense_group.dart';
 import '../domain/entities/group_member.dart';
+import '../domain/entities/group_guest.dart';
 import '../domain/repositories/group_repository.dart';
 import 'use_cases/create_group.dart';
 import 'use_cases/get_group.dart';
@@ -57,4 +58,11 @@ final userGroupsProvider = StreamProvider.autoDispose<List<ExpenseGroup>>((
 final groupMembersProvider = StreamProvider.autoDispose
     .family<List<GroupMember>, String>((ref, groupId) {
       return ref.watch(watchGroupMembersProvider)(groupId: groupId);
+    });
+
+final groupGuestsProvider = StreamProvider.autoDispose
+    .family<List<GroupGuest>, String>((ref, groupId) {
+      return ref
+          .watch(groupRepositoryProvider)
+          .watchGroupGuests(groupId: groupId);
     });

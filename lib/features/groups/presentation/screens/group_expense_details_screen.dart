@@ -17,6 +17,7 @@ import '../../domain/entities/group_enums.dart';
 import '../../domain/entities/group_expense.dart';
 import '../../domain/entities/group_expense_allocation.dart';
 import '../../domain/entities/group_member.dart';
+import '../../domain/entities/group_guest.dart';
 
 class GroupExpenseDetailsArguments {
   const GroupExpenseDetailsArguments({
@@ -55,6 +56,37 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
     return 'Group member';
   }
 
+  String _participantName(
+    List<GroupMember> members,
+    List<GroupGuest> guests,
+    String participantId,
+    for (final member in members) {
+      if (member.userId == participantId) {
+        return member.displayNameSnapshot;
+      }
+    }
+
+    for (final guest in guests) {
+      if (guest.guestId != participantId) {
+        continue;
+      }
+
+      final linkedUserId = guest.linkedUserId;
+
+      if (linkedUserId != null) {
+        for (final member in members) {
+          if (member.userId == linkedUserId) {
+            return '${member.displayNameSnapshot} (Linked guest)';
+          }
+        }
+      }
+
+      return '${guest.displayName} (Guest)';
+    }
+
+    return 'Group participant';
+  }
+
   String _splitMethodLabel(GroupExpenseSplitMethod splitMethod) {
     return switch (splitMethod) {
       GroupExpenseSplitMethod.equal => 'Equal split',
@@ -82,6 +114,9 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
     final members =
         ref.watch(groupMembersProvider(group.id)).value ??
         const <GroupMember>[];
+
+    final guests =
+        ref.watch(groupGuestsProvider(group.id)).value ?? const <GroupGuest>[];
 
     return AppPageScaffold(
       title: 'Expense details',
@@ -161,8 +196,9 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               allocationsValue.when(
-                loading: () =>
-                    const _LoadingCard(message: 'Loading member shares...'),
+                loading: () => const _LoadingCard(
+                  message: 'Loading participant shares...',
+                ),
                 error: (error, stackTrace) {
                   debugPrint('Group expense allocations error: $error');
 
@@ -179,8 +215,8 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
                   return _MemberSharesCard(
                     allocations: allocations,
                     currency: expense.currency,
-                    memberName: (userId) {
-                      return _memberName(members, userId);
+                    memberName: (participantId) {
+                      return _participantName(members, guests, participantId);
                     },
                   );
                 },
@@ -420,7 +456,7 @@ class _MemberSharesCard extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Member shares',
+                    'Participant shares',
                     style: TextStyle(
                       fontFamily: 'Farsan',
                       color: AppColours.ink,
@@ -436,7 +472,7 @@ class _MemberSharesCard extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 6, 16, 18),
               child: Text(
-                'No member shares are available.',
+                'No participant shares are available.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Farsan',

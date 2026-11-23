@@ -93,6 +93,20 @@ class GroupExpenseController extends AsyncNotifier<void> {
           .where((member) => member.status == GroupMemberStatus.active)
           .map((member) => member.userId)
           .toSet();
+      final guestsValue = ref.read(groupGuestsProvider(groupId));
+
+      final guests = guestsValue.value;
+
+      if (guests == null) {
+        throw StateError('The guest participants are still loading.');
+      }
+
+      final activeGuestIds = guests
+          .where((guest) => guest.active)
+          .map((guest) => guest.guestId)
+          .toSet();
+
+      final validParticipantIds = {...activeMemberIds, ...activeGuestIds};
 
       if (!activeMemberIds.contains(authenticatedUser.uid)) {
         throw StateError('You are not an active member of this group.');
@@ -102,9 +116,9 @@ class GroupExpenseController extends AsyncNotifier<void> {
         throw ArgumentError('The selected payer is not an active member.');
       }
 
-      if (!activeMemberIds.containsAll(uniqueParticipantIds)) {
+      if (!validParticipantIds.containsAll(uniqueParticipantIds)) {
         throw ArgumentError(
-          'Every participant must be an active group member.',
+          'Every participant must be an active group member or guest.',
         );
       }
 
