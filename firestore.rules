@@ -552,6 +552,7 @@ service cloud.firestore {
           'serviceChargeMinor',
           'totalMinor',
           'currency',
+          'paymentMethod',
           'occurredAt',
           'note',
           'settlementStatus',
@@ -572,6 +573,7 @@ service cloud.firestore {
           'serviceChargeMinor',
           'totalMinor',
           'currency',
+          'paymentMethod',
           'occurredAt',
           'note',
           'settlementStatus',
@@ -607,6 +609,7 @@ service cloud.firestore {
             + request.resource.data.taxMinor
             + request.resource.data.serviceChargeMinor
         && request.resource.data.currency == 'MYR'
+        && isValidPaymentMethod(request.resource.data.paymentMethod)
         && request.resource.data.occurredAt is timestamp
         && (
           request.resource.data.note == null
@@ -640,6 +643,7 @@ service cloud.firestore {
           'subtotalMinor',
           'categoryId',
           'aiSuggested',
+          'participantIds',
           'createdAt'
         ])
         && request.resource.data.keys().hasAll([
@@ -651,6 +655,7 @@ service cloud.firestore {
           'subtotalMinor',
           'categoryId',
           'aiSuggested',
+          'participantIds',
           'createdAt'
         ])
         && request.resource.data.itemId == itemId
@@ -670,6 +675,8 @@ service cloud.firestore {
         && request.resource.data.categoryId.size() > 0
         && request.resource.data.categoryId.size() <= 50
         && request.resource.data.aiSuggested is bool
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() <= 100
         && request.resource.data.createdAt == request.time;
     }
 
