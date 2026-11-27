@@ -20,6 +20,8 @@ import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_enums.dart';
 import '../../domain/entities/group_member.dart';
 import '../../domain/entities/group_guest.dart';
+import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
+import '../../../personal_transactions/presentation/extensions/personal_transaction_display_extensions.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../../../receipt_processing/application/receipt_extraction_controller.dart';
 import '../../../receipt_processing/application/receipt_processing_controller.dart';
@@ -48,8 +50,12 @@ class _GroupExpenseFormScreenState
   final _noteController = TextEditingController();
 
   final Set<String> _selectedParticipantIds = {};
+  final Map<String, TextEditingController> _unequalShareControllers = {};
+  final Map<int, Set<String>> _lineItemParticipantIds = {};
 
+  GroupExpenseSplitMethod _splitMethod = GroupExpenseSplitMethod.equal;
   String? _payerId;
+  PaymentMethod _paymentMethod = PaymentMethod.cash;
   String? _participantError;
   DateTime _occurredAt = DateTime.now();
   ReceiptDraft? _receiptDraft;
@@ -62,6 +68,11 @@ class _GroupExpenseFormScreenState
     _taxController.dispose();
     _serviceChargeController.dispose();
     _noteController.dispose();
+
+    for (final controller in _unequalShareControllers.values) {
+      controller.dispose();
+    }
+
     super.dispose();
   }
 
@@ -155,6 +166,24 @@ class _GroupExpenseFormScreenState
     return null;
   }
 
+  String? _validateUnequalShare(String? value) {
+    if (_splitMethod != GroupExpenseSplitMethod.unequal) {
+      return null;
+    }
+
+    final amountMinor = MoneyInputParser.parseToMinorUnits(value ?? '');
+
+    if (amountMinor == null) {
+      return 'Enter a valid share amount.';
+    }
+
+    if (amountMinor <= 0) {
+      return 'The share must be greater than zero.';
+    }
+
+    return null;
+  }
+
   String? _validatePayer(String? value) {
     if (value == null || value.isEmpty) {
       return 'Select the member who paid.';
@@ -180,16 +209,44 @@ class _GroupExpenseFormScreenState
     });
   }
 
-  void _toggleParticipant(String userId, bool selected) {
+  void _toggleParticipant(String participantId, bool selected) {
     setState(() {
       if (selected) {
-        _selectedParticipantIds.add(userId);
+        _selectedParticipantIds.add(participantId);
+        _unequalShareControllers.putIfAbsent(
+          participantId,
+          TextEditingController.new,
+        );
       } else {
-        _selectedParticipantIds.remove(userId);
+        _selectedParticipantIds.remove(participantId);
+        _unequalShareControllers.remove(participantId)?.dispose();
+
+        for (final assignedParticipantIds in _lineItemParticipantIds.values) {
+          assignedParticipantIds.remove(participantId);
+        }
       }
 
       if (_selectedParticipantIds.isNotEmpty) {
         _participantError = null;
+      }
+    });
+  }
+
+  void _toggleLineItemParticipant(
+    int itemIndex,
+    String participantId,
+    bool selected,
+  ) {
+    setState(() {
+      final assignedParticipantIds = _lineItemParticipantIds.putIfAbsent(
+        itemIndex,
+        () => <String>{},
+      );
+
+      if (selected) {
+        assignedParticipantIds.add(participantId);
+      } else {
+        assignedParticipantIds.remove(participantId);
       }
     });
   }
@@ -204,6 +261,12 @@ class _GroupExpenseFormScreenState
     setState(() {
       _receiptDraft = draft;
       _isReceiptAssisted = receiptAssisted;
+      _lineItemParticipantIds.clear();
+
+      for (var index = 0; index < draft.lineItems.length; index++) {
+        _lineItemParticipantIds[index] = <String>{};
+      }
+
       _subtotalController.text = _formatInputAmount(draft.subtotalMinor);
       _taxController.text = _formatInputAmount(draft.taxMinor);
       _serviceChargeController.text = _formatInputAmount(
@@ -320,6 +383,11 @@ class _GroupExpenseFormScreenState
     setState(() {
       _receiptDraft = null;
       _isReceiptAssisted = false;
+      _lineItemParticipantIds.clear();
+
+      if (_splitMethod == GroupExpenseSplitMethod.lineItem) {
+        _splitMethod = GroupExpenseSplitMethod.equal;
+      }
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -347,6 +415,38 @@ class _GroupExpenseFormScreenState
       return;
     }
 
+    final unequalSubtotalShares = <String, int>{
+      for (final participantId in _selectedParticipantIds)
+        participantId: _parseAmount(
+          _unequalShareControllers[participantId]?.text ?? '',
+        ),
+    };
+
+    if (_splitMethod == GroupExpenseSplitMethod.unequal) {
+      final enteredShareTotal = unequalSubtotalShares.values.fold<int>(
+        0,
+        (total, share) => total + share,
+      );
+
+      if (enteredShareTotal != _subtotalMinor) {
+        final formattedSubtotal = Money(
+          minorUnits: _subtotalMinor,
+          currency: widget.group.defaultCurrency,
+        ).formatted;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'The participant shares must add up to $formattedSubtotal.',
+              style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
+            ),
+          ),
+        );
+
+        return;
+      }
+    }
+
     if (_totalMinor > MoneyLimits.maximumMinorUnits) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -361,6 +461,61 @@ class _GroupExpenseFormScreenState
     }
 
     final receipt = _receiptDraft;
+    final lineItemParticipantIds = <int, List<String>>{};
+
+    if (_splitMethod == GroupExpenseSplitMethod.lineItem) {
+      if (receipt == null || receipt.lineItems.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Add item details before using line item splitting.',
+              style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+            ),
+          ),
+        );
+
+        return;
+      }
+
+      for (var index = 0; index < receipt.lineItems.length; index++) {
+        final assignedParticipantIds =
+            _lineItemParticipantIds[index] ?? const <String>{};
+
+        if (assignedParticipantIds.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Assign at least one participant to every item.',
+                style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+              ),
+            ),
+          );
+
+          return;
+        }
+
+        lineItemParticipantIds[index] = assignedParticipantIds.toList(
+          growable: false,
+        );
+      }
+
+      final assignedParticipantIds = lineItemParticipantIds.values
+          .expand((participantIds) => participantIds)
+          .toSet();
+
+      if (!assignedParticipantIds.containsAll(_selectedParticipantIds)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Every selected participant must be assigned to an item.',
+              style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+            ),
+          ),
+        );
+
+        return;
+      }
+    }
 
     if (receipt != null &&
         (receipt.subtotalMinor != _subtotalMinor ||
@@ -392,10 +547,19 @@ class _GroupExpenseFormScreenState
           title: _titleController.text,
           payerId: payerId,
           participantIds: _selectedParticipantIds.toList(),
+          splitMethod: _splitMethod,
+          unequalSubtotalShares: _splitMethod == GroupExpenseSplitMethod.unequal
+              ? unequalSubtotalShares
+              : const <String, int>{},
+          lineItemParticipantIds:
+              _splitMethod == GroupExpenseSplitMethod.lineItem
+              ? lineItemParticipantIds
+              : const <int, List<String>>{},
           subtotalMinor: _subtotalMinor,
           taxMinor: _taxMinor,
           serviceChargeMinor: _serviceChargeMinor,
           currency: widget.group.defaultCurrency,
+          paymentMethod: _paymentMethod,
           occurredAt: _occurredAt,
           lineItems: receipt?.lineItems ?? const <ReceiptLineItem>[],
           aiAssisted: receipt?.aiAssisted ?? false,
@@ -419,6 +583,15 @@ class _GroupExpenseFormScreenState
       Navigator.of(context).pop(true);
       return;
     }
+
+    final controllerState = ref.read(groupExpenseControllerProvider);
+
+    controllerState.whenOrNull(
+      error: (error, stackTrace) {
+        debugPrint('Create group expense error: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      },
+    );
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -719,6 +892,83 @@ class _GroupExpenseFormScreenState
                     ),
                   ),
                   const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<PaymentMethod>(
+                      initialValue: _paymentMethod,
+                      isExpanded: true,
+                      menuMaxHeight: 300,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 18,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Payment method',
+                      ),
+                      items: PaymentMethod.values
+                          .map(
+                            (method) => DropdownMenuItem(
+                              value: method,
+                              child: Text(method.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isSaving
+                          ? null
+                          : (method) {
+                              if (method != null) {
+                                setState(() {
+                                  _paymentMethod = method;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: DropdownButtonFormField<GroupExpenseSplitMethod>(
+                      initialValue: _splitMethod,
+                      isExpanded: true,
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Split method',
+                      ),
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 18,
+                        letterSpacing: 0.5,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: GroupExpenseSplitMethod.equal,
+                          child: Text('Equal split'),
+                        ),
+                        const DropdownMenuItem(
+                          value: GroupExpenseSplitMethod.unequal,
+                          child: Text('Unequal split'),
+                        ),
+                        if (_receiptDraft?.lineItems.isNotEmpty ?? false)
+                          const DropdownMenuItem(
+                            value: GroupExpenseSplitMethod.lineItem,
+                            child: Text('Line item split'),
+                          ),
+                      ],
+                      onChanged: isSaving
+                          ? null
+                          : (method) {
+                              if (method == null) {
+                                return;
+                              }
+
+                              setState(() {
+                                _splitMethod = method;
+                                _participantError = null;
+                              });
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
                   _ParticipantSelectionCard(
                     members: activeMembers,
                     guests: activeGuests,
@@ -727,6 +977,33 @@ class _GroupExpenseFormScreenState
                     enabled: !isSaving,
                     onChanged: _toggleParticipant,
                   ),
+                  if (_splitMethod == GroupExpenseSplitMethod.lineItem &&
+                      _receiptDraft != null) ...[
+                    const SizedBox(height: 26),
+                    _LineItemAssignmentsCard(
+                      items: _receiptDraft!.lineItems,
+                      members: activeMembers,
+                      guests: activeGuests,
+                      selectedParticipantIds: _selectedParticipantIds,
+                      assignments: _lineItemParticipantIds,
+                      currency: widget.group.defaultCurrency,
+                      enabled: !isSaving,
+                      onChanged: _toggleLineItemParticipant,
+                    ),
+                  ],
+                  if (_splitMethod == GroupExpenseSplitMethod.unequal &&
+                      _selectedParticipantIds.isNotEmpty) ...[
+                    const SizedBox(height: 26),
+                    _UnequalSharesCard(
+                      members: activeMembers,
+                      guests: activeGuests,
+                      selectedParticipantIds: _selectedParticipantIds,
+                      controllers: _unequalShareControllers,
+                      currency: widget.group.defaultCurrency,
+                      enabled: !isSaving,
+                      validator: _validateUnequalShare,
+                    ),
+                  ],
                   if (membersValue.isLoading || guestsValue.isLoading) ...[
                     const SizedBox(height: 14),
                     const Center(
@@ -1038,6 +1315,274 @@ class _ParticipantSelectionCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _UnequalSharesCard extends StatelessWidget {
+  const _UnequalSharesCard({
+    required this.members,
+    required this.guests,
+    required this.selectedParticipantIds,
+    required this.controllers,
+    required this.currency,
+    required this.enabled,
+    required this.validator,
+  });
+
+  final List<GroupMember> members;
+  final List<GroupGuest> guests;
+  final Set<String> selectedParticipantIds;
+  final Map<String, TextEditingController> controllers;
+  final String currency;
+  final bool enabled;
+  final String? Function(String?) validator;
+
+  @override
+  Widget build(BuildContext context) {
+    final participants =
+        <_ParticipantOption>[
+              for (final member in members)
+                _ParticipantOption(
+                  id: member.userId,
+                  name: member.displayNameSnapshot,
+                  description: 'Registered member',
+                ),
+              for (final guest in guests)
+                _ParticipantOption(
+                  id: guest.guestId,
+                  name: guest.displayName,
+                  description: 'Guest participant',
+                ),
+            ]
+            .where(
+              (participant) => selectedParticipantIds.contains(participant.id),
+            )
+            .toList();
+
+    return Material(
+      color: AppColours.white,
+      elevation: 4,
+      shadowColor: const Color(0x40000000),
+      shape: RoundedRectangleBorder(
+        side: AppStyles.thinOutline,
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(17, 15, 17, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Participant shares',
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 20,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 3),
+            const Text(
+              "Enter each participant's share before tax and service charge.",
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.mutedText,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 18),
+            for (var index = 0; index < participants.length; index++) ...[
+              AppFormFieldShadow(
+                child: TextFormField(
+                  controller: controllers[participants[index].id],
+                  enabled: enabled,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,2}'),
+                    ),
+                  ],
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 18,
+                    letterSpacing: 0.5,
+                  ),
+                  decoration: AppStyles.formFieldDecoration(
+                    labelText: participants[index].name,
+                    prefixText: '$currency ',
+                  ),
+                  validator: validator,
+                ),
+              ),
+              if (index != participants.length - 1) const SizedBox(height: 18),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LineItemAssignmentsCard extends StatelessWidget {
+  const _LineItemAssignmentsCard({
+    required this.items,
+    required this.members,
+    required this.guests,
+    required this.selectedParticipantIds,
+    required this.assignments,
+    required this.currency,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final List<ReceiptLineItem> items;
+  final List<GroupMember> members;
+  final List<GroupGuest> guests;
+  final Set<String> selectedParticipantIds;
+  final Map<int, Set<String>> assignments;
+  final String currency;
+  final bool enabled;
+  final void Function(int itemIndex, String participantId, bool selected)
+  onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final participants =
+        <_ParticipantOption>[
+              for (final member in members)
+                _ParticipantOption(
+                  id: member.userId,
+                  name: member.displayNameSnapshot,
+                  description: 'Registered member',
+                ),
+              for (final guest in guests)
+                _ParticipantOption(
+                  id: guest.guestId,
+                  name: guest.displayName,
+                  description: 'Guest participant',
+                ),
+            ]
+            .where(
+              (participant) => selectedParticipantIds.contains(participant.id),
+            )
+            .toList();
+
+    return Material(
+      color: AppColours.white,
+      elevation: 4,
+      shadowColor: const Color(0x40000000),
+      shape: RoundedRectangleBorder(
+        side: AppStyles.thinOutline,
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(17, 15, 17, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Item assignments',
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 20,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 3),
+            const Text(
+              'Select the participants sharing each item.',
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.mutedText,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 18),
+            if (participants.isEmpty)
+              const Text(
+                'Select at least one participant before assigning items.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  color: AppColours.mutedText,
+                  fontSize: 17,
+                ),
+              )
+            else
+              for (
+                var itemIndex = 0;
+                itemIndex < items.length;
+                itemIndex++
+              ) ...[
+                Text(
+                  items[itemIndex].name,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 19,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  Money(
+                    minorUnits: items[itemIndex].subtotalMinor,
+                    currency: currency,
+                  ).formatted,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 7,
+                  children: [
+                    for (final participant in participants)
+                      FilterChip(
+                        label: Text(
+                          participant.name,
+                          style: const TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.ink,
+                            fontSize: 16,
+                          ),
+                        ),
+                        selected:
+                            assignments[itemIndex]?.contains(participant.id) ??
+                            false,
+                        selectedColor: AppColours.signInYellow,
+                        checkmarkColor: AppColours.ink,
+                        backgroundColor: AppColours.white,
+                        side: AppStyles.thinOutline,
+                        onSelected: enabled
+                            ? (selected) {
+                                onChanged(itemIndex, participant.id, selected);
+                              }
+                            : null,
+                      ),
+                  ],
+                ),
+                if (itemIndex != items.length - 1) ...[
+                  const SizedBox(height: 13),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColours.progressTrack,
+                  ),
+                  const SizedBox(height: 13),
+                ],
+              ],
+          ],
+        ),
       ),
     );
   }

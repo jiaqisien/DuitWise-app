@@ -8,6 +8,7 @@ class GroupExpenseItem {
     required this.subtotalMinor,
     required this.categoryId,
     required this.aiSuggested,
+    this.participantIds = const [],
     this.createdAt,
   }) : assert(id != ''),
        assert(expenseId != ''),
@@ -25,5 +26,6 @@ class GroupExpenseItem {
   final int subtotalMinor;
   final String categoryId;
   final bool aiSuggested;
+  final List<String> participantIds;
   final DateTime? createdAt;
 }

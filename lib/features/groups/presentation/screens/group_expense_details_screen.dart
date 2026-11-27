@@ -9,6 +9,7 @@ import '../../../../core/presentation/widgets/app_detail_row.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
+import '../../../personal_transactions/presentation/extensions/personal_transaction_display_extensions.dart';
 import '../../../receipt_processing/presentation/widgets/receipt_breakdown_card.dart';
 import '../../application/group_expense_providers.dart';
 import '../../application/group_providers.dart';
@@ -16,6 +17,7 @@ import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_enums.dart';
 import '../../domain/entities/group_expense.dart';
 import '../../domain/entities/group_expense_allocation.dart';
+import '../../domain/entities/group_expense_item.dart';
 import '../../domain/entities/group_member.dart';
 import '../../domain/entities/group_guest.dart';
 
@@ -60,6 +62,7 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
     List<GroupMember> members,
     List<GroupGuest> guests,
     String participantId,
+  ) {
     for (final member in members) {
       if (member.userId == participantId) {
         return member.displayNameSnapshot;
@@ -91,7 +94,7 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
     return switch (splitMethod) {
       GroupExpenseSplitMethod.equal => 'Equal split',
       GroupExpenseSplitMethod.unequal => 'Unequal split',
-      GroupExpenseSplitMethod.lineItem => 'Line-item split',
+      GroupExpenseSplitMethod.lineItem => 'Line item split',
     };
   }
 
@@ -171,26 +174,45 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
                   );
                 },
                 data: (items) {
-                  return ReceiptBreakdownCard(
-                    title: 'Expense breakdown',
-                    merchantName: expense.title,
-                    items: items
-                        .map(
-                          (item) => ReceiptBreakdownItem(
-                            name: item.name,
-                            quantity: item.quantity,
-                            unitAmountMinor: item.unitAmountMinor,
-                            subtotalMinor: item.subtotalMinor,
-                            categoryName:
-                                PredefinedTransactionCategories.nameFor(
-                                  item.categoryId,
-                                ),
-                          ),
-                        )
-                        .toList(growable: false),
-                    subtotalMinor: expense.subtotalMinor,
-                    taxMinor: expense.taxMinor,
-                    serviceChargeMinor: expense.serviceChargeMinor,
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ReceiptBreakdownCard(
+                        title: 'Expense breakdown',
+                        merchantName: expense.title,
+                        items: items
+                            .map(
+                              (item) => ReceiptBreakdownItem(
+                                name: item.name,
+                                quantity: item.quantity,
+                                unitAmountMinor: item.unitAmountMinor,
+                                subtotalMinor: item.subtotalMinor,
+                                categoryName:
+                                    PredefinedTransactionCategories.nameFor(
+                                      item.categoryId,
+                                    ),
+                              ),
+                            )
+                            .toList(growable: false),
+                        subtotalMinor: expense.subtotalMinor,
+                        taxMinor: expense.taxMinor,
+                        serviceChargeMinor: expense.serviceChargeMinor,
+                      ),
+                      if (expense.splitMethod ==
+                          GroupExpenseSplitMethod.lineItem) ...[
+                        const SizedBox(height: 14),
+                        _ItemAssignmentsCard(
+                          items: items,
+                          participantName: (participantId) {
+                            return _participantName(
+                              members,
+                              guests,
+                              participantId,
+                            );
+                          },
+                        ),
+                      ],
+                    ],
                   );
                 },
               ),
@@ -261,7 +283,7 @@ class _ExpenseSummaryCard extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 150),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: AppStyles.outlinedSurface(
-        color: AppColours.signInYellow,
+        color: AppColours.white,
         radius: 19,
       ),
       child: Column(
@@ -368,6 +390,16 @@ class _ExpenseInformationCard extends StatelessWidget {
             color: AppColours.progressTrack,
           ),
           AppDetailRow(
+            icon: Icons.payments_outlined,
+            label: 'Payment method',
+            value: expense.paymentMethod.label,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
             icon: Icons.calendar_today_outlined,
             label: 'Expense date',
             value: formattedDate,
@@ -424,6 +456,234 @@ class _ExpenseInformationCard extends StatelessWidget {
   }
 }
 
+class _ItemAssignmentsCard extends StatefulWidget {
+  const _ItemAssignmentsCard({
+    required this.items,
+    required this.participantName,
+  });
+
+  final List<GroupExpenseItem> items;
+  final String Function(String participantId) participantName;
+
+  @override
+  State<_ItemAssignmentsCard> createState() =>
+      _ItemAssignmentsCardState();
+}
+
+class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
+  bool _isExpanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: AppColours.paleYellow,
+              borderRadius: _isExpanded
+                  ? const BorderRadius.vertical(
+                      top: Radius.circular(18),
+                    )
+                  : BorderRadius.circular(18),
+            ),
+            child: InkWell(
+              borderRadius: _isExpanded
+                  ? const BorderRadius.vertical(
+                      top: Radius.circular(18),
+                    )
+                  : BorderRadius.circular(18),
+              onTap: () {
+                setState(() {
+                  _isExpanded = !_isExpanded;
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.assignment_ind_outlined,
+                      color: AppColours.ink,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Item assignments',
+                        style: TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 20,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: _isExpanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: AppColours.ink,
+                        size: 25,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_isExpanded) ...[
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColours.ink,
+            ),
+            if (widget.items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'No item assignments are available.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 17,
+                  ),
+                ),
+              )
+            else
+              for (
+                var index = 0;
+                index < widget.items.length;
+                index++
+              ) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColours.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColours.ink,
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          '${index + 1}',
+                          style: const TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.items[index].name,
+                              style: const TextStyle(
+                                fontFamily: 'Farsan',
+                                color: AppColours.ink,
+                                fontSize: 18,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            if (widget
+                                .items[index]
+                                .participantIds
+                                .isEmpty)
+                              const Text(
+                                'No participants assigned',
+                                style: TextStyle(
+                                  fontFamily: 'Farsan',
+                                  color: AppColours.mutedText,
+                                  fontSize: 16,
+                                ),
+                              )
+                            else
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 7,
+                                children: widget
+                                    .items[index]
+                                    .participantIds
+                                    .map(
+                                      (participantId) => Container(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                        decoration: BoxDecoration(
+                                          color: AppColours.signInYellow,
+                                          border: Border.all(
+                                            color: AppColours.ink,
+                                            width: 1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.person_outline,
+                                              color:AppColours.ink,
+                                              size: 14,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              widget.participantName(
+                                                participantId,
+                                              ),
+                                              style: const TextStyle(
+                                                fontFamily: 'Farsan',
+                                                color: AppColours.ink,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    )
+                                    .toList(growable: false),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (index != widget.items.length - 1)
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColours.progressTrack,
+                  ),
+              ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _MemberSharesCard extends StatelessWidget {
   const _MemberSharesCard({
     required this.allocations,
@@ -444,9 +704,15 @@ class _MemberSharesCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 15, 16, 13),
-            child: Row(
+          Container(
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(18),
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
+            child: const Row(
               children: [
                 Icon(
                   Icons.people_alt_outlined,
@@ -467,6 +733,11 @@ class _MemberSharesCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.ink,
           ),
           if (allocations.isEmpty)
             const Padding(

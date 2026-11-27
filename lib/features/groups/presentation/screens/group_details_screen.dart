@@ -90,10 +90,10 @@ class GroupDetailsScreen extends ConsumerWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
               child: _EntranceAnimation(
                 child: Container(
-                  padding: const EdgeInsets.all(3),
+                  padding: const EdgeInsets.all(2),
                   decoration: AppStyles.outlinedSurface(
                     color: AppColours.white,
                     radius: 19,
@@ -113,23 +113,23 @@ class GroupDetailsScreen extends ConsumerWidget {
                     ),
                     labelStyle: const TextStyle(
                       fontFamily: 'Farsan',
-                      fontSize: 19,
+                      fontSize: 17,
                       letterSpacing: 0.5,
                     ),
                     unselectedLabelStyle: const TextStyle(
                       fontFamily: 'Farsan',
-                      fontSize: 19,
+                      fontSize: 17,
                       letterSpacing: 0.5,
                     ),
                     tabs: const [
-                      Tab(height: 34, text: 'Members'),
-                      Tab(height: 34, text: 'Expenses'),
+                      Tab(height: 30, text: 'Members'),
+                      Tab(height: 30, text: 'Expenses'),
                     ],
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Expanded(
               child: TabBarView(
                 children: [
@@ -373,8 +373,14 @@ class _GroupMembersCard extends ConsumerWidget {
         data: (members) {
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
+              Container(
+                decoration: const BoxDecoration(
+                  color: AppColours.paleYellow,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(18),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
                 child: Row(
                   children: [
                     const Expanded(
@@ -383,7 +389,7 @@ class _GroupMembersCard extends ConsumerWidget {
                         style: TextStyle(
                           fontFamily: 'Farsan',
                           color: AppColours.ink,
-                          fontSize: 22,
+                          fontSize: 20,
                           height: 1,
                           letterSpacing: 0.7,
                         ),
@@ -396,7 +402,7 @@ class _GroupMembersCard extends ConsumerWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColours.signInYellow,
+                        color: AppColours.white,
                         border: Border.all(color: AppColours.ink, width: 1),
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -406,7 +412,7 @@ class _GroupMembersCard extends ConsumerWidget {
                         style: const TextStyle(
                           fontFamily: 'Farsan',
                           color: AppColours.ink,
-                          fontSize: 17,
+                          fontSize: 15,
                           height: 1,
                         ),
                       ),
@@ -417,7 +423,7 @@ class _GroupMembersCard extends ConsumerWidget {
               const Divider(
                 height: 1,
                 thickness: 1,
-                color: AppColours.progressTrack,
+                color: AppColours.ink,
               ),
               if (members.isEmpty)
                 const Padding(
@@ -574,34 +580,26 @@ class _GroupGuestsCard extends ConsumerWidget {
 
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
+              Container(
+                decoration: const BoxDecoration(
+                  color: AppColours.paleYellow,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(18),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
                 child: Row(
                   children: [
                     const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Guest participants',
-                            style: TextStyle(
-                              fontFamily: 'Farsan',
-                              color: AppColours.ink,
-                              fontSize: 22,
-                              height: 1,
-                              letterSpacing: 0.7,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Guests can share expenses without an account.',
-                            style: TextStyle(
-                              fontFamily: 'Farsan',
-                              color: AppColours.mutedText,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'Guest participants',
+                        style: TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.ink,
+                          fontSize: 20,
+                          height: 1,
+                          letterSpacing: 0.7,
+                        ),
                       ),
                     ),
                     Container(
@@ -611,7 +609,7 @@ class _GroupGuestsCard extends ConsumerWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColours.signInYellow,
+                        color: AppColours.white,
                         border: Border.all(color: AppColours.ink, width: 1),
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -621,7 +619,7 @@ class _GroupGuestsCard extends ConsumerWidget {
                         style: const TextStyle(
                           fontFamily: 'Farsan',
                           color: AppColours.ink,
-                          fontSize: 17,
+                          fontSize: 15,
                           height: 1,
                         ),
                       ),
@@ -632,7 +630,7 @@ class _GroupGuestsCard extends ConsumerWidget {
               const Divider(
                 height: 1,
                 thickness: 1,
-                color: AppColours.progressTrack,
+                color: AppColours.ink,
               ),
               if (guests.isEmpty)
                 const Padding(
@@ -711,8 +709,8 @@ class _GroupGuestRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             decoration: const BoxDecoration(
               color: AppColours.paleYellow,
               shape: BoxShape.circle,
@@ -723,7 +721,7 @@ class _GroupGuestRow extends StatelessWidget {
               style: const TextStyle(
                 fontFamily: 'Farsan',
                 color: AppColours.ink,
-                fontSize: 21,
+                fontSize: 18,
                 height: 1,
               ),
             ),

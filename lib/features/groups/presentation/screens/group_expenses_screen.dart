@@ -9,6 +9,7 @@ import '../../../../app/router.dart';
 import '../../../../core/domain/value_objects/money.dart';
 import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../application/group_expense_providers.dart';
 import '../../application/group_providers.dart';
 import '../../domain/entities/expense_group.dart';
@@ -259,8 +260,10 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            '$formattedTotal total',
+          ResponsiveAmountText(
+            amount: '$formattedTotal total',
+            maximumWidth: 135,
+            alignment: Alignment.centerRight,
             style: const TextStyle(
               fontFamily: 'Farsan',
               color: AppColours.mutedText,

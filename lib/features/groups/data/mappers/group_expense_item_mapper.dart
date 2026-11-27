@@ -13,6 +13,7 @@ abstract final class GroupExpenseItemMapper {
       'subtotalMinor': item.subtotalMinor,
       'categoryId': item.categoryId,
       'aiSuggested': item.aiSuggested,
+      'participantIds': item.participantIds,
     };
   }
 
@@ -36,6 +37,9 @@ abstract final class GroupExpenseItemMapper {
       subtotalMinor: data['subtotalMinor'] as int,
       categoryId: data['categoryId'] as String,
       aiSuggested: data['aiSuggested'] as bool,
+      participantIds: List<String>.from(
+        data['participantIds'] as List<dynamic>? ?? const <dynamic>[],
+      ),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
     );
   }

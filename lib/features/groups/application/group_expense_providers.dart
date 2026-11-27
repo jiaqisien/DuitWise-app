@@ -8,6 +8,8 @@ import '../domain/entities/group_expense_allocation.dart';
 import '../domain/entities/group_expense_item.dart';
 import '../domain/repositories/group_expense_repository.dart';
 import '../domain/services/equal_group_expense_split_calculator.dart';
+import '../domain/services/unequal_group_expense_split_calculator.dart';
+import '../domain/services/line_item_group_expense_split_calculator.dart';
 import 'use_cases/create_group_expense.dart';
 
 typedef GroupExpenseReference = ({String groupId, String expenseId});
@@ -28,6 +30,16 @@ final groupExpenseRepositoryProvider = Provider<GroupExpenseRepository>((ref) {
 final equalGroupExpenseSplitCalculatorProvider =
     Provider<EqualGroupExpenseSplitCalculator>((ref) {
       return const EqualGroupExpenseSplitCalculator();
+    });
+
+final unequalGroupExpenseSplitCalculatorProvider =
+    Provider<UnequalGroupExpenseSplitCalculator>((ref) {
+      return const UnequalGroupExpenseSplitCalculator();
+    });
+
+final lineItemGroupExpenseSplitCalculatorProvider =
+    Provider<LineItemGroupExpenseSplitCalculator>((ref) {
+      return const LineItemGroupExpenseSplitCalculator();
     });
 
 final createGroupExpenseProvider = Provider<CreateGroupExpense>((ref) {

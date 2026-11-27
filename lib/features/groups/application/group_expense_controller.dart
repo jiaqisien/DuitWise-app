@@ -9,6 +9,7 @@ import '../../receipt_processing/domain/entities/receipt_line_item.dart';
 import '../domain/entities/group_enums.dart';
 import '../domain/entities/group_expense.dart';
 import '../domain/entities/group_expense_item.dart';
+import '../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import 'group_expense_providers.dart';
 import 'group_providers.dart';
 
@@ -26,10 +27,14 @@ class GroupExpenseController extends AsyncNotifier<void> {
     required String title,
     required String payerId,
     required List<String> participantIds,
+    GroupExpenseSplitMethod splitMethod = GroupExpenseSplitMethod.equal,
+    Map<String, int> unequalSubtotalShares = const {},
+    Map<int, List<String>> lineItemParticipantIds = const {},
     required int subtotalMinor,
     required int taxMinor,
     required int serviceChargeMinor,
     required String currency,
+    required PaymentMethod paymentMethod,
     required DateTime occurredAt,
     required List<ReceiptLineItem> lineItems,
     required bool aiAssisted,
@@ -125,31 +130,63 @@ class GroupExpenseController extends AsyncNotifier<void> {
       const uuid = Uuid();
       final expenseId = uuid.v4();
 
-      final items = lineItems
-          .map(
-            (lineItem) => GroupExpenseItem(
-              id: uuid.v4(),
-              expenseId: expenseId,
-              name: lineItem.name,
-              quantity: lineItem.quantity,
-              unitAmountMinor: lineItem.unitAmountMinor,
-              subtotalMinor: lineItem.subtotalMinor,
-              categoryId: lineItem.categoryId,
-              aiSuggested: lineItem.aiSuggested,
-            ),
-          )
-          .toList(growable: false);
+      final items = List<GroupExpenseItem>.generate(lineItems.length, (index) {
+        final lineItem = lineItems[index];
 
-      final allocations = ref
-          .read(equalGroupExpenseSplitCalculatorProvider)
-          .calculate(
-            expenseId: expenseId,
-            payerId: payerId,
-            participantIds: uniqueParticipantIds,
-            subtotalMinor: subtotalMinor,
-            taxMinor: taxMinor,
-            serviceChargeMinor: serviceChargeMinor,
-          );
+        return GroupExpenseItem(
+          id: uuid.v4(),
+          expenseId: expenseId,
+          name: lineItem.name,
+          quantity: lineItem.quantity,
+          unitAmountMinor: lineItem.unitAmountMinor,
+          subtotalMinor: lineItem.subtotalMinor,
+          categoryId: lineItem.categoryId,
+          aiSuggested: lineItem.aiSuggested,
+          participantIds: splitMethod == GroupExpenseSplitMethod.lineItem
+              ? List<String>.unmodifiable(
+                  lineItemParticipantIds[index] ?? const <String>[],
+                )
+              : const <String>[],
+        );
+      }, growable: false);
+
+      final allocations = switch (splitMethod) {
+        GroupExpenseSplitMethod.equal =>
+          ref
+              .read(equalGroupExpenseSplitCalculatorProvider)
+              .calculate(
+                expenseId: expenseId,
+                payerId: payerId,
+                participantIds: uniqueParticipantIds,
+                subtotalMinor: subtotalMinor,
+                taxMinor: taxMinor,
+                serviceChargeMinor: serviceChargeMinor,
+              ),
+        GroupExpenseSplitMethod.unequal =>
+          ref
+              .read(unequalGroupExpenseSplitCalculatorProvider)
+              .calculate(
+                expenseId: expenseId,
+                payerId: payerId,
+                participantIds: uniqueParticipantIds,
+                subtotalSharesByParticipant: unequalSubtotalShares,
+                subtotalMinor: subtotalMinor,
+                taxMinor: taxMinor,
+                serviceChargeMinor: serviceChargeMinor,
+              ),
+        GroupExpenseSplitMethod.lineItem =>
+          ref
+              .read(lineItemGroupExpenseSplitCalculatorProvider)
+              .calculate(
+                expenseId: expenseId,
+                payerId: payerId,
+                participantIds: uniqueParticipantIds,
+                items: items,
+                subtotalMinor: subtotalMinor,
+                taxMinor: taxMinor,
+                serviceChargeMinor: serviceChargeMinor,
+              ),
+      };
 
       final isFullySettled = allocations.every(
         (allocation) => allocation.outstandingMinor == 0,
@@ -163,12 +200,13 @@ class GroupExpenseController extends AsyncNotifier<void> {
         payerId: payerId,
         title: trimmedTitle,
         participantIds: uniqueParticipantIds,
-        splitMethod: GroupExpenseSplitMethod.equal,
+        splitMethod: splitMethod,
         subtotalMinor: subtotalMinor,
         taxMinor: taxMinor,
         serviceChargeMinor: serviceChargeMinor,
         totalMinor: totalMinor,
         currency: currency,
+        paymentMethod: paymentMethod,
         occurredAt: occurredAt,
         note: trimmedNote == null || trimmedNote.isEmpty ? null : trimmedNote,
         settlementStatus: isFullySettled

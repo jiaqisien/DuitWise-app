@@ -5,6 +5,7 @@ import 'package:duitwise/features/groups/domain/entities/group_expense_allocatio
 import 'package:duitwise/features/groups/domain/entities/group_expense_item.dart';
 import 'package:duitwise/features/groups/domain/repositories/group_expense_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:duitwise/features/personal_transactions/domain/entities/personal_transaction_enums.dart';
 
 void main() {
   late _FakeGroupExpenseRepository repository;
@@ -205,21 +206,75 @@ void main() {
 
     expect(repository.createCallCount, 0);
   });
+
+  test('creates a line-item expense with valid assignments', () async {
+    final lineItemExpense = _buildExpense(
+      splitMethod: GroupExpenseSplitMethod.lineItem,
+    );
+
+    final allocations = [
+      _buildAllocation(userId: 'user-1'),
+      _buildAllocation(userId: 'user-2'),
+    ];
+
+    final items = [
+      _buildItem(participantIds: const ['user-1', 'user-2']),
+    ];
+
+    final expenseId = await createGroupExpense(
+      expense: lineItemExpense,
+      allocations: allocations,
+      items: items,
+    );
+
+    expect(expenseId, 'expense-1');
+    expect(repository.createCallCount, 1);
+    expect(repository.savedItems, same(items));
+  });
+
+  test('rejects a line-item expense with an unassigned participant', () {
+    final lineItemExpense = _buildExpense(
+      splitMethod: GroupExpenseSplitMethod.lineItem,
+    );
+
+    final allocations = [
+      _buildAllocation(userId: 'user-1'),
+      _buildAllocation(userId: 'user-2'),
+    ];
+
+    final items = [
+      _buildItem(participantIds: const ['user-1']),
+    ];
+
+    expect(
+      () => createGroupExpense(
+        expense: lineItemExpense,
+        allocations: allocations,
+        items: items,
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    expect(repository.createCallCount, 0);
+  });
 }
 
-GroupExpense _buildExpense() {
+GroupExpense _buildExpense({
+  GroupExpenseSplitMethod splitMethod = GroupExpenseSplitMethod.equal,
+}) {
   return GroupExpense(
     id: 'expense-1',
     groupId: 'group-1',
     payerId: 'user-1',
     title: 'Dinner',
     participantIds: const ['user-1', 'user-2'],
-    splitMethod: GroupExpenseSplitMethod.equal,
+    splitMethod: splitMethod,
     subtotalMinor: 1000,
     taxMinor: 0,
     serviceChargeMinor: 0,
     totalMinor: 1000,
     currency: 'MYR',
+    paymentMethod: PaymentMethod.cash,
     occurredAt: DateTime(2026, 11, 16),
     settlementStatus: GroupExpenseSettlementStatus.unsettled,
     aiAssisted: false,
@@ -251,6 +306,7 @@ GroupExpenseItem _buildItem({
   int quantity = 2,
   int unitAmountMinor = 500,
   int subtotalMinor = 1000,
+  List<String> participantIds = const [],
 }) {
   return GroupExpenseItem(
     id: id,
@@ -261,6 +317,7 @@ GroupExpenseItem _buildItem({
     subtotalMinor: subtotalMinor,
     categoryId: 'expense_food',
     aiSuggested: false,
+    participantIds: participantIds,
   );
 }
 

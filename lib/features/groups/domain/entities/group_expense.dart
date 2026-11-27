@@ -1,3 +1,4 @@
+import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import 'group_enums.dart';
 
 class GroupExpense {
@@ -13,6 +14,7 @@ class GroupExpense {
     required this.serviceChargeMinor,
     required this.totalMinor,
     required this.currency,
+    required this.paymentMethod,
     required this.occurredAt,
     required this.settlementStatus,
     required this.aiAssisted,
@@ -45,6 +47,7 @@ class GroupExpense {
   final int serviceChargeMinor;
   final int totalMinor;
   final String currency;
+  final PaymentMethod paymentMethod;
   final DateTime occurredAt;
   final String? note;
   final GroupExpenseSettlementStatus settlementStatus;
