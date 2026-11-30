@@ -20,6 +20,9 @@ import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_enums.dart';
 import '../../domain/entities/group_member.dart';
 import '../../domain/entities/group_guest.dart';
+import '../../domain/entities/group_expense.dart';
+import '../../domain/entities/group_expense_allocation.dart';
+import '../../domain/entities/group_expense_item.dart';
 import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import '../../../personal_transactions/presentation/extensions/personal_transaction_display_extensions.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
@@ -29,10 +32,33 @@ import '../../../receipt_processing/domain/entities/receipt_draft.dart';
 import '../../../receipt_processing/domain/entities/receipt_line_item.dart';
 import '../../../receipt_processing/presentation/widgets/receipt_breakdown_card.dart';
 
-class GroupExpenseFormScreen extends ConsumerStatefulWidget {
-  const GroupExpenseFormScreen({required this.group, super.key});
+class GroupExpenseFormArguments {
+  const GroupExpenseFormArguments({
+    required this.group,
+    required this.expense,
+    required this.items,
+    required this.allocations,
+  });
 
   final ExpenseGroup group;
+  final GroupExpense expense;
+  final List<GroupExpenseItem> items;
+  final List<GroupExpenseAllocation> allocations;
+}
+
+class GroupExpenseFormScreen extends ConsumerStatefulWidget {
+  const GroupExpenseFormScreen({
+    required this.group,
+    this.existingExpense,
+    this.initialItems = const <GroupExpenseItem>[],
+    this.initialAllocations = const <GroupExpenseAllocation>[],
+    super.key,
+  });
+
+  final ExpenseGroup group;
+  final GroupExpense? existingExpense;
+  final List<GroupExpenseItem> initialItems;
+  final List<GroupExpenseAllocation> initialAllocations;
 
   @override
   ConsumerState<GroupExpenseFormScreen> createState() {
@@ -60,6 +86,87 @@ class _GroupExpenseFormScreenState
   DateTime _occurredAt = DateTime.now();
   ReceiptDraft? _receiptDraft;
   bool _isReceiptAssisted = false;
+  bool get _isEditing {
+    return widget.existingExpense != null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    final expense = widget.existingExpense;
+
+    if (expense == null) {
+      return;
+    }
+
+    _titleController.text = expense.title;
+    _subtotalController.text = _formatInputAmount(expense.subtotalMinor);
+    _taxController.text = _formatInputAmount(expense.taxMinor);
+    _serviceChargeController.text = _formatInputAmount(
+      expense.serviceChargeMinor,
+    );
+    _noteController.text = expense.note ?? '';
+
+    _payerId = expense.payerId;
+    _paymentMethod = expense.paymentMethod;
+    _occurredAt = expense.occurredAt;
+    _splitMethod = expense.splitMethod;
+
+    _selectedParticipantIds.addAll(expense.participantIds);
+
+    final allocationsByParticipant = {
+      for (final allocation in widget.initialAllocations)
+        allocation.userId: allocation,
+    };
+
+    for (final participantId in expense.participantIds) {
+      final allocation = allocationsByParticipant[participantId];
+
+      _unequalShareControllers[participantId] = TextEditingController(
+        text: allocation == null
+            ? ''
+            : _formatInputAmount(allocation.itemSubtotalMinor),
+      );
+    }
+
+    if (widget.initialItems.isEmpty) {
+      return;
+    }
+
+    final lineItems = widget.initialItems
+        .map(
+          (item) => ReceiptLineItem(
+            name: item.name,
+            quantity: item.quantity,
+            unitAmountMinor: item.unitAmountMinor,
+            subtotalMinor: item.subtotalMinor,
+            categoryId: item.categoryId,
+            aiSuggested: item.aiSuggested,
+          ),
+        )
+        .toList(growable: false);
+
+    _receiptDraft = ReceiptDraft(
+      merchantName: expense.title,
+      transactionDate: expense.occurredAt,
+      lineItems: lineItems,
+      subtotalMinor: expense.subtotalMinor,
+      taxMinor: expense.taxMinor,
+      serviceChargeMinor: expense.serviceChargeMinor,
+      totalMinor: expense.totalMinor,
+      currency: expense.currency,
+      categoryId: widget.initialItems.first.categoryId,
+      aiAssisted: expense.aiAssisted,
+    );
+
+    _isReceiptAssisted = false;
+
+    for (var index = 0; index < widget.initialItems.length; index++) {
+      _lineItemParticipantIds[index] = widget.initialItems[index].participantIds
+          .toSet();
+    }
+  }
 
   @override
   void dispose() {
@@ -540,31 +647,57 @@ class _GroupExpenseFormScreenState
       return;
     }
 
-    final succeeded = await ref
-        .read(groupExpenseControllerProvider.notifier)
-        .createExpense(
-          groupId: widget.group.id,
-          title: _titleController.text,
-          payerId: payerId,
-          participantIds: _selectedParticipantIds.toList(),
-          splitMethod: _splitMethod,
-          unequalSubtotalShares: _splitMethod == GroupExpenseSplitMethod.unequal
-              ? unequalSubtotalShares
-              : const <String, int>{},
-          lineItemParticipantIds:
-              _splitMethod == GroupExpenseSplitMethod.lineItem
-              ? lineItemParticipantIds
-              : const <int, List<String>>{},
-          subtotalMinor: _subtotalMinor,
-          taxMinor: _taxMinor,
-          serviceChargeMinor: _serviceChargeMinor,
-          currency: widget.group.defaultCurrency,
-          paymentMethod: _paymentMethod,
-          occurredAt: _occurredAt,
-          lineItems: receipt?.lineItems ?? const <ReceiptLineItem>[],
-          aiAssisted: receipt?.aiAssisted ?? false,
-          note: _noteController.text,
-        );
+    final controller = ref.read(groupExpenseControllerProvider.notifier);
+
+    final lineItems = receipt?.lineItems ?? const <ReceiptLineItem>[];
+
+    final succeeded = _isEditing
+        ? await controller.updateExpense(
+            existingExpense: widget.existingExpense!,
+            title: _titleController.text,
+            participantIds: _selectedParticipantIds.toList(),
+            splitMethod: _splitMethod,
+            unequalSubtotalShares:
+                _splitMethod == GroupExpenseSplitMethod.unequal
+                ? unequalSubtotalShares
+                : const <String, int>{},
+            lineItemParticipantIds:
+                _splitMethod == GroupExpenseSplitMethod.lineItem
+                ? lineItemParticipantIds
+                : const <int, List<String>>{},
+            subtotalMinor: _subtotalMinor,
+            taxMinor: _taxMinor,
+            serviceChargeMinor: _serviceChargeMinor,
+            paymentMethod: _paymentMethod,
+            occurredAt: _occurredAt,
+            lineItems: lineItems,
+            aiAssisted: receipt?.aiAssisted ?? false,
+            note: _noteController.text,
+          )
+        : await controller.createExpense(
+            groupId: widget.group.id,
+            title: _titleController.text,
+            payerId: payerId,
+            participantIds: _selectedParticipantIds.toList(),
+            splitMethod: _splitMethod,
+            unequalSubtotalShares:
+                _splitMethod == GroupExpenseSplitMethod.unequal
+                ? unequalSubtotalShares
+                : const <String, int>{},
+            lineItemParticipantIds:
+                _splitMethod == GroupExpenseSplitMethod.lineItem
+                ? lineItemParticipantIds
+                : const <int, List<String>>{},
+            subtotalMinor: _subtotalMinor,
+            taxMinor: _taxMinor,
+            serviceChargeMinor: _serviceChargeMinor,
+            currency: widget.group.defaultCurrency,
+            paymentMethod: _paymentMethod,
+            occurredAt: _occurredAt,
+            lineItems: lineItems,
+            aiAssisted: receipt?.aiAssisted ?? false,
+            note: _noteController.text,
+          );
 
     if (!mounted) {
       return;
@@ -572,10 +705,12 @@ class _GroupExpenseFormScreenState
 
     if (succeeded) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Group expense saved successfully.',
-            style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+            _isEditing
+                ? 'Group expense updated successfully.'
+                : 'Group expense saved successfully.',
+            style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
           ),
         ),
       );
@@ -588,16 +723,20 @@ class _GroupExpenseFormScreenState
 
     controllerState.whenOrNull(
       error: (error, stackTrace) {
-        debugPrint('Create group expense error: $error');
+        debugPrint(
+          '${_isEditing ? 'Update' : 'Create'} group expense error: $error',
+        );
         debugPrintStack(stackTrace: stackTrace);
       },
     );
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Unable to save the group expense. Please try again.',
-          style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          _isEditing
+              ? 'Unable to update the group expense. Please try again.'
+              : 'Unable to save the group expense. Please try again.',
+          style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
         ),
       ),
     );
@@ -628,7 +767,7 @@ class _GroupExpenseFormScreenState
         !guestsValue.hasError;
 
     return AppPageScaffold(
-      title: 'Add group expense',
+      title: _isEditing ? 'Edit group expense' : 'Add group expense',
       onBack: () => Navigator.of(context).pop(),
       child: Form(
         key: _formKey,
@@ -882,7 +1021,7 @@ class _GroupExpenseFormScreenState
                           )
                           .toList(),
                       validator: _validatePayer,
-                      onChanged: isSaving
+                      onChanged: isSaving || _isEditing
                           ? null
                           : (value) {
                               setState(() {
@@ -1068,7 +1207,13 @@ class _GroupExpenseFormScreenState
                             ),
                           )
                         : const Icon(Icons.save_outlined, size: 17),
-                    label: Text(isSaving ? 'Saving...' : 'Save group expense'),
+                    label: Text(
+                      isSaving
+                          ? 'Saving...'
+                          : _isEditing
+                          ? 'Update group expense'
+                          : 'Save group expense',
+                    ),
                   ),
                   const SizedBox(height: 26),
                 ],

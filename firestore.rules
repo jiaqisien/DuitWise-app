@@ -624,9 +624,10 @@ service cloud.firestore {
           'settled'
         ]
         && request.resource.data.aiAssisted is bool
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdBy is string
+        && request.resource.data.createdBy.size() > 0
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
         && isActiveGroupUser(
           groupId,
           request.resource.data.payerId
@@ -732,6 +733,84 @@ service cloud.firestore {
         ]
         && request.resource.data.updatedAt == request.time;
     }
+
+    function hasValidGroupSettlementFields(
+      groupId,
+      expenseId,
+      settlementId
+    ) {
+      return request.resource.data.keys().hasOnly([
+          'settlementId',
+          'groupId',
+          'expenseId',
+          'payerId',
+          'participantId',
+          'amountMinor',
+          'currency',
+          'paymentMethod',
+          'paidAt',
+          'recordedBy',
+          'note',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'settlementId',
+          'groupId',
+          'expenseId',
+          'payerId',
+          'participantId',
+          'amountMinor',
+          'currency',
+          'paymentMethod',
+          'paidAt',
+          'recordedBy',
+          'note',
+          'createdAt'
+        ])
+        && request.resource.data.settlementId == settlementId
+        && request.resource.data.groupId == groupId
+        && request.resource.data.expenseId == expenseId
+        && request.resource.data.payerId == request.auth.uid
+        && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.participantId is string
+        && request.resource.data.participantId.size() > 0
+        && request.resource.data.participantId
+          != request.resource.data.payerId
+        && request.resource.data.amountMinor is int
+        && request.resource.data.amountMinor > 0
+        && request.resource.data.currency == 'MYR'
+        && isValidPaymentMethod(
+          request.resource.data.paymentMethod
+        )
+        && request.resource.data.paidAt is timestamp
+        && request.resource.data.paidAt <= request.time
+        && (
+          request.resource.data.note == null
+          || (
+            request.resource.data.note is string
+            && request.resource.data.note.size() <= 500
+          )
+        )
+        && request.resource.data.createdAt == request.time;
+    }
+
+    function settlementMatchesAllocationUpdate(
+      groupId,
+      expenseId
+    ) {
+      let allocationPath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)/allocations/$(request.resource.data.participantId);
+
+      return exists(allocationPath)
+        && get(allocationPath).data.outstandingMinor
+          >= request.resource.data.amountMinor
+        && getAfter(allocationPath).data.settledMinor
+          == get(allocationPath).data.settledMinor
+            + request.resource.data.amountMinor
+        && getAfter(allocationPath).data.outstandingMinor
+          == get(allocationPath).data.outstandingMinor
+            - request.resource.data.amountMinor;
+    }
+
 
     match /users/{uid} {
       allow create: if isDocumentOwner(uid)
@@ -895,7 +974,16 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && hasValidGroupFields(groupId);
 
-      allow update, delete: if false;
+      allow update: if isGroupOwner(groupId)
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'archived'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
 
       match /members/{userId} {
         allow read: if isSignedIn()
@@ -950,35 +1038,300 @@ service cloud.firestore {
         allow read: if isActiveGroupMember(groupId);
 
         allow create: if isActiveGroupMember(groupId)
-          && hasValidGroupExpenseFields(groupId, expenseId);
+          && hasValidGroupExpenseFields(groupId, expenseId)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
 
-        allow update, delete: if false;
+        allow update: if isActiveGroupMember(groupId)
+          && resource.data.payerId == request.auth.uid
+          && (
+            (
+              resource.data.settlementStatus in [
+                'unsettled',
+                'partiallySettled'
+              ]
+              && request.resource.data.diff(resource.data)
+                .affectedKeys().hasOnly([
+                  'settlementStatus',
+                  'updatedAt'
+                ])
+              && request.resource.data.settlementStatus in [
+                'partiallySettled',
+                'settled'
+              ]
+              && request.resource.data.updatedAt == request.time
+            )
+            ||
+            (
+              resource.data.settlementStatus == 'unsettled'
+              && request.resource.data.settlementStatus == 'unsettled'
+              && hasValidGroupExpenseFields(
+                groupId,
+                expenseId
+              )
+              && request.resource.data.payerId
+                == resource.data.payerId
+              && request.resource.data.createdBy
+                == resource.data.createdBy
+              && request.resource.data.createdAt
+                == resource.data.createdAt
+              && request.resource.data.updatedAt
+                == request.time
+            )
+          );
+
+        allow delete: if isActiveGroupMember(groupId)
+          && resource.data.payerId == request.auth.uid
+          && resource.data.settlementStatus == 'unsettled';
 
         match /allocations/{userId} {
           allow read: if isActiveGroupMember(groupId);
 
           allow create: if isActiveGroupMember(groupId)
-            && hasValidGroupAllocationFields(expenseId, userId)
+            && hasValidGroupAllocationFields(
+              expenseId,
+              userId
+            )
             && isValidGroupParticipant(groupId, userId)
             && getAfter(
               /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
-            ).data.createdBy == request.auth.uid
-            && getAfter(
-              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
-            ).data.participantIds.hasAny([userId]);
+            ).data.participantIds.hasAny([userId])
+            && (
+              (
+                !exists(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                )
+                && getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.createdBy == request.auth.uid
+              )
+              ||
+              (
+                exists(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                )
+                && get(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.payerId == request.auth.uid
+                && get(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.settlementStatus == 'unsettled'
+                && getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.settlementStatus == 'unsettled'
+              )
+            )
+            && (
+              (
+                userId == getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.payerId
+                && request.resource.data.settledMinor
+                  == request.resource.data.shareMinor
+                && request.resource.data.outstandingMinor == 0
+                && request.resource.data.status == 'settled'
+              )
+              ||
+              (
+                userId != getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.payerId
+                && request.resource.data.shareMinor == 0
+                && request.resource.data.settledMinor == 0
+                && request.resource.data.outstandingMinor == 0
+                && request.resource.data.status == 'settled'
+              )
+              ||
+              (
+                userId != getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.payerId
+                && request.resource.data.shareMinor > 0
+                && request.resource.data.settledMinor == 0
+                && request.resource.data.outstandingMinor
+                  == request.resource.data.shareMinor
+                && request.resource.data.status == 'unpaid'
+              )
+            );
 
-          allow update, delete: if false;
+          allow update: if isActiveGroupMember(groupId)
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.payerId == request.auth.uid
+            && hasValidGroupAllocationFields(
+              expenseId,
+              userId
+            )
+            && (
+              (
+                resource.data.status != 'settled'
+                && request.resource.data.diff(resource.data)
+                  .affectedKeys().hasOnly([
+                    'settledMinor',
+                    'outstandingMinor',
+                    'status',
+                    'updatedAt'
+                  ])
+                && request.resource.data.settledMinor
+                  > resource.data.settledMinor
+                && request.resource.data.outstandingMinor
+                  < resource.data.outstandingMinor
+                && request.resource.data.settledMinor
+                  - resource.data.settledMinor
+                  == resource.data.outstandingMinor
+                    - request.resource.data.outstandingMinor
+                && (
+                  (
+                    request.resource.data.outstandingMinor == 0
+                    && request.resource.data.status == 'settled'
+                  )
+                  ||
+                  (
+                    request.resource.data.outstandingMinor > 0
+                    && request.resource.data.status
+                      == 'partiallyPaid'
+                  )
+                )
+              )
+              ||
+              (
+                get(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.settlementStatus == 'unsettled'
+                && getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.settlementStatus == 'unsettled'
+                && getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.participantIds.hasAny([userId])
+                && (
+                  (
+                    userId == getAfter(
+                      /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                    ).data.payerId
+                    && request.resource.data.settledMinor
+                      == request.resource.data.shareMinor
+                    && request.resource.data.outstandingMinor == 0
+                    && request.resource.data.status == 'settled'
+                  )
+                  ||
+                  (
+                    userId != getAfter(
+                      /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                    ).data.payerId
+                    && request.resource.data.shareMinor == 0
+                    && request.resource.data.settledMinor == 0
+                    && request.resource.data.outstandingMinor == 0
+                    && request.resource.data.status == 'settled'
+                  )
+                  ||
+                  (
+                    userId != getAfter(
+                      /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                    ).data.payerId
+                    && request.resource.data.shareMinor > 0
+                    && request.resource.data.settledMinor == 0
+                    && request.resource.data.outstandingMinor
+                      == request.resource.data.shareMinor
+                    && request.resource.data.status == 'unpaid'
+                  )
+                )
+              )
+            );
+
+          allow delete: if isActiveGroupMember(groupId)
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.payerId == request.auth.uid
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.settlementStatus == 'unsettled';
         }
 
         match /items/{itemId} {
           allow read: if isActiveGroupMember(groupId);
 
           allow create: if isActiveGroupMember(groupId)
-            && hasValidGroupExpenseItemFields(expenseId, itemId)
+            && hasValidGroupExpenseItemFields(
+              expenseId,
+              itemId
+            )
+            && (
+              (
+                !exists(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                )
+                && getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.createdBy == request.auth.uid
+              )
+              ||
+              (
+                exists(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                )
+                && get(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.payerId == request.auth.uid
+                && get(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.settlementStatus == 'unsettled'
+                && getAfter(
+                  /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+                ).data.settlementStatus == 'unsettled'
+              )
+            );
+
+          allow update: if isActiveGroupMember(groupId)
+            && hasValidGroupExpenseItemFields(
+              expenseId,
+              itemId
+            )
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.payerId == request.auth.uid
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.settlementStatus == 'unsettled'
             && getAfter(
               /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
-            ).data.createdBy == request.auth.uid;
+            ).data.settlementStatus == 'unsettled';
 
+          allow delete: if isActiveGroupMember(groupId)
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.payerId == request.auth.uid
+            && get(
+              /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
+            ).data.settlementStatus == 'unsettled';
+        }
+
+        match /settlements/{settlementId} {
+          allow read: if isActiveGroupMember(groupId);
+
+          allow create: if isActiveGroupMember(groupId)
+            && hasValidGroupSettlementFields(
+              groupId,
+              expenseId,
+              settlementId
+            )
+            && get(/databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)).data.payerId
+              == request.auth.uid
+            && get(/databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)).data.participantIds.hasAny([
+              request.resource.data.participantId
+            ])
+            && settlementMatchesAllocationUpdate(
+              groupId,
+              expenseId
+            )
+            && getAfter(/databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)).data.settlementStatus in [
+              'partiallySettled',
+              'settled'
+            ]
+            && getAfter(/databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)).data.updatedAt
+              == request.time;
+          
           allow update, delete: if false;
         }
       }

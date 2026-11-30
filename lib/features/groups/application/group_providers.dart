@@ -12,6 +12,7 @@ import 'use_cases/create_group.dart';
 import 'use_cases/get_group.dart';
 import 'use_cases/watch_group_members.dart';
 import 'use_cases/watch_user_groups.dart';
+import 'use_cases/archive_group.dart';
 
 final groupDataSourceProvider = Provider<FirestoreGroupDataSource>((ref) {
   return FirestoreGroupDataSource(ref.watch(firebaseFirestoreProvider));
@@ -23,6 +24,10 @@ final groupRepositoryProvider = Provider<GroupRepository>((ref) {
 
 final createGroupProvider = Provider<CreateGroup>((ref) {
   return CreateGroup(ref.watch(groupRepositoryProvider));
+});
+
+final archiveGroupProvider = Provider<ArchiveGroup>((ref) {
+  return ArchiveGroup(ref.watch(groupRepositoryProvider));
 });
 
 final getGroupProvider = Provider<GetGroup>((ref) {

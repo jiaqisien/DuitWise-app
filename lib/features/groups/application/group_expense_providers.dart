@@ -11,6 +11,9 @@ import '../domain/services/equal_group_expense_split_calculator.dart';
 import '../domain/services/unequal_group_expense_split_calculator.dart';
 import '../domain/services/line_item_group_expense_split_calculator.dart';
 import 'use_cases/create_group_expense.dart';
+import 'use_cases/record_group_expense_settlement.dart';
+import 'use_cases/update_group_expense.dart';
+import 'use_cases/delete_group_expense.dart';
 
 typedef GroupExpenseReference = ({String groupId, String expenseId});
 
@@ -45,6 +48,21 @@ final lineItemGroupExpenseSplitCalculatorProvider =
 final createGroupExpenseProvider = Provider<CreateGroupExpense>((ref) {
   return CreateGroupExpense(ref.watch(groupExpenseRepositoryProvider));
 });
+
+final updateGroupExpenseProvider = Provider<UpdateGroupExpense>((ref) {
+  return UpdateGroupExpense(ref.watch(groupExpenseRepositoryProvider));
+});
+
+final deleteGroupExpenseProvider = Provider<DeleteGroupExpense>((ref) {
+  return DeleteGroupExpense(ref.watch(groupExpenseRepositoryProvider));
+});
+
+final recordGroupExpenseSettlementProvider =
+    Provider<RecordGroupExpenseSettlement>((ref) {
+      return RecordGroupExpenseSettlement(
+        ref.watch(groupExpenseRepositoryProvider),
+      );
+    });
 
 final groupExpensesProvider = StreamProvider.autoDispose
     .family<List<GroupExpense>, String>((ref, groupId) {

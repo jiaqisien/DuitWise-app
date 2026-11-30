@@ -152,6 +152,55 @@ class FirestoreGroupDataSource {
     return guestDocument.id;
   }
 
+  Future<void> archiveGroup({
+    required String groupId,
+    required String ownerId,
+  }) async {
+    if (groupId.isEmpty) {
+      throw ArgumentError('The group is required.');
+    }
+
+    if (ownerId.isEmpty) {
+      throw ArgumentError('The group owner is required.');
+    }
+
+    final groupDocument = _groups.doc(groupId);
+    final unsettledExpenses = await groupDocument
+        .collection('expenses')
+        .where('settlementStatus', whereIn: ['unsettled', 'partiallySettled'])
+        .limit(1)
+        .get();
+
+    if (unsettledExpenses.docs.isNotEmpty) {
+      throw StateError(
+        'Settle all outstanding balances before archiving this group.',
+      );
+    }
+
+    await _firestore.runTransaction((transaction) async {
+      final groupSnapshot = await transaction.get(groupDocument);
+
+      if (!groupSnapshot.exists) {
+        throw StateError('The group no longer exists.');
+      }
+
+      final groupData = groupSnapshot.data();
+
+      if (groupData?['ownerId'] != ownerId) {
+        throw StateError('Only the group owner can archive this group.');
+      }
+
+      if (groupData?['status'] == 'archived') {
+        return;
+      }
+
+      transaction.update(groupDocument, {
+        'status': 'archived',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
   Future<void> linkGroupGuest({
     required String groupId,
     required String guestId,

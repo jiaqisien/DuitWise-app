@@ -223,7 +223,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.addGroupExpense,
         builder: (context, state) {
-          final group = state.extra as ExpenseGroup;
+          final extra = state.extra;
+
+          if (extra is GroupExpenseFormArguments) {
+            return GroupExpenseFormScreen(
+              group: extra.group,
+              existingExpense: extra.expense,
+              initialItems: extra.items,
+              initialAllocations: extra.allocations,
+            );
+          }
+
+          final group = extra as ExpenseGroup;
 
           return GroupExpenseFormScreen(group: group);
         },

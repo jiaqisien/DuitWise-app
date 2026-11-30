@@ -81,4 +81,45 @@ class GroupController extends AsyncNotifier<void> {
 
     return !state.hasError;
   }
+
+  Future<bool> archiveGroup({required ExpenseGroup group}) async {
+    final authenticatedUser = ref.read(authenticationStateProvider).value;
+
+    if (authenticatedUser == null) {
+      state = AsyncError(
+        StateError('The user must be signed in.'),
+        StackTrace.current,
+      );
+
+      return false;
+    }
+
+    if (group.ownerId != authenticatedUser.uid) {
+      state = AsyncError(
+        StateError('Only the group owner can archive this group.'),
+        StackTrace.current,
+      );
+
+      return false;
+    }
+
+    if (group.status == GroupStatus.archived) {
+      return true;
+    }
+
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(
+      () => ref.read(archiveGroupProvider)(
+        groupId: group.id,
+        ownerId: authenticatedUser.uid,
+      ),
+    );
+
+    if (!state.hasError) {
+      ref.invalidate(userGroupsProvider);
+    }
+
+    return !state.hasError;
+  }
 }

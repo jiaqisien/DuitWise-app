@@ -10,6 +10,7 @@ class AppPageScaffold extends StatelessWidget {
     required this.onBack,
     required this.child,
     this.floatingActionButton,
+    this.headerTrailing,
     super.key,
   });
 
@@ -17,6 +18,7 @@ class AppPageScaffold extends StatelessWidget {
   final VoidCallback onBack;
   final Widget child;
   final Widget? floatingActionButton;
+  final Widget? headerTrailing;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,11 @@ class AppPageScaffold extends StatelessWidget {
           child: Column(
             children: [
               const AppBrandHeader(),
-              AppSectionHeader(title: title, onBack: onBack),
+              AppSectionHeader(
+                title: title,
+                onBack: onBack,
+                trailing: headerTrailing,
+              ),
               Expanded(
                 child: ColoredBox(color: AppColours.background, child: child),
               ),

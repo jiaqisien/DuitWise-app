@@ -3,10 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../app/app_colours.dart';
 
 class AppSectionHeader extends StatelessWidget {
-  const AppSectionHeader({required this.title, this.onBack, super.key});
+  const AppSectionHeader({
+    required this.title,
+    this.onBack,
+    this.trailing,
+    super.key,
+  });
 
   final String title;
   final VoidCallback? onBack;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +60,8 @@ class AppSectionHeader extends StatelessWidget {
                   ),
                 ),
               ),
+            if (trailing != null)
+              Align(alignment: Alignment.centerRight, child: trailing),
           ],
         ),
       ),

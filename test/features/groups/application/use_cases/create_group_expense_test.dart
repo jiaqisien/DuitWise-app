@@ -6,6 +6,7 @@ import 'package:duitwise/features/groups/domain/entities/group_expense_item.dart
 import 'package:duitwise/features/groups/domain/repositories/group_expense_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:duitwise/features/personal_transactions/domain/entities/personal_transaction_enums.dart';
+import 'package:duitwise/features/groups/domain/entities/group_expense_settlement.dart';
 
 void main() {
   late _FakeGroupExpenseRepository repository;
@@ -364,6 +365,24 @@ class _FakeGroupExpenseRepository implements GroupExpenseRepository {
   }) async {
     return const <GroupExpenseAllocation>[];
   }
+
+  @override
+  Future<void> updateGroupExpense({
+    required GroupExpense expense,
+    required List<GroupExpenseAllocation> allocations,
+    required List<GroupExpenseItem> items,
+  }) async {}
+
+  @override
+  Future<void> deleteGroupExpense({
+    required String groupId,
+    required String expenseId,
+  }) async {}
+
+  @override
+  Future<void> recordSettlement({
+    required GroupExpenseSettlement settlement,
+  }) async {}
 
   @override
   Stream<List<GroupExpense>> watchGroupExpenses({required String groupId}) {

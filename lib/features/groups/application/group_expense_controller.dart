@@ -12,6 +12,7 @@ import '../domain/entities/group_expense_item.dart';
 import '../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import 'group_expense_providers.dart';
 import 'group_providers.dart';
+import '../domain/entities/group_expense_settlement.dart';
 
 final groupExpenseControllerProvider =
     AsyncNotifierProvider<GroupExpenseController, void>(
@@ -225,6 +226,308 @@ class GroupExpenseController extends AsyncNotifier<void> {
     });
 
     if (!state.hasError) {
+      ref.invalidate(groupExpensesProvider(groupId));
+    }
+
+    return !state.hasError;
+  }
+
+  Future<bool> updateExpense({
+    required GroupExpense existingExpense,
+    required String title,
+    required List<String> participantIds,
+    required GroupExpenseSplitMethod splitMethod,
+    Map<String, int> unequalSubtotalShares = const {},
+    Map<int, List<String>> lineItemParticipantIds = const {},
+    required int subtotalMinor,
+    required int taxMinor,
+    required int serviceChargeMinor,
+    required PaymentMethod paymentMethod,
+    required DateTime occurredAt,
+    required List<ReceiptLineItem> lineItems,
+    required bool aiAssisted,
+    String? note,
+  }) async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(() async {
+      final authenticatedUser = ref.read(authenticationStateProvider).value;
+
+      if (authenticatedUser == null) {
+        throw StateError('The user must be signed in.');
+      }
+
+      if (authenticatedUser.uid != existingExpense.payerId) {
+        throw StateError('Only the expense payer can edit this expense.');
+      }
+
+      if (existingExpense.settlementStatus !=
+          GroupExpenseSettlementStatus.unsettled) {
+        throw StateError('An expense with recorded payments cannot be edited.');
+      }
+
+      final trimmedTitle = title.trim();
+
+      if (trimmedTitle.isEmpty) {
+        throw ArgumentError('The expense title is required.');
+      }
+
+      if (participantIds.isEmpty) {
+        throw ArgumentError('Select at least one participant.');
+      }
+
+      final uniqueParticipantIds = participantIds.toSet().toList();
+
+      if (uniqueParticipantIds.length != participantIds.length) {
+        throw ArgumentError('A participant was selected more than once.');
+      }
+
+      if (subtotalMinor <= 0) {
+        throw ArgumentError('The expense amount must be greater than zero.');
+      }
+
+      if (taxMinor < 0 || serviceChargeMinor < 0) {
+        throw ArgumentError('Tax and service charge cannot be negative.');
+      }
+
+      final totalMinor = subtotalMinor + taxMinor + serviceChargeMinor;
+
+      if (totalMinor > MoneyLimits.maximumMinorUnits) {
+        throw ArgumentError('The expense amount is too large.');
+      }
+
+      final members = ref
+          .read(groupMembersProvider(existingExpense.groupId))
+          .value;
+
+      if (members == null) {
+        throw StateError('The group members are still loading.');
+      }
+
+      final guests = ref
+          .read(groupGuestsProvider(existingExpense.groupId))
+          .value;
+
+      if (guests == null) {
+        throw StateError('The guest participants are still loading.');
+      }
+
+      final activeMemberIds = members
+          .where((member) => member.status == GroupMemberStatus.active)
+          .map((member) => member.userId)
+          .toSet();
+
+      final activeGuestIds = guests
+          .where((guest) => guest.active)
+          .map((guest) => guest.guestId)
+          .toSet();
+
+      final validParticipantIds = {...activeMemberIds, ...activeGuestIds};
+
+      if (!activeMemberIds.contains(existingExpense.payerId)) {
+        throw StateError('The expense payer is not an active member.');
+      }
+
+      if (!validParticipantIds.containsAll(uniqueParticipantIds)) {
+        throw ArgumentError(
+          'Every participant must be an active member or guest.',
+        );
+      }
+
+      const uuid = Uuid();
+
+      final items = List<GroupExpenseItem>.generate(lineItems.length, (index) {
+        final lineItem = lineItems[index];
+
+        return GroupExpenseItem(
+          id: uuid.v4(),
+          expenseId: existingExpense.id,
+          name: lineItem.name,
+          quantity: lineItem.quantity,
+          unitAmountMinor: lineItem.unitAmountMinor,
+          subtotalMinor: lineItem.subtotalMinor,
+          categoryId: lineItem.categoryId,
+          aiSuggested: lineItem.aiSuggested,
+          participantIds: splitMethod == GroupExpenseSplitMethod.lineItem
+              ? List<String>.unmodifiable(
+                  lineItemParticipantIds[index] ?? const <String>[],
+                )
+              : const <String>[],
+        );
+      }, growable: false);
+
+      final allocations = switch (splitMethod) {
+        GroupExpenseSplitMethod.equal =>
+          ref
+              .read(equalGroupExpenseSplitCalculatorProvider)
+              .calculate(
+                expenseId: existingExpense.id,
+                payerId: existingExpense.payerId,
+                participantIds: uniqueParticipantIds,
+                subtotalMinor: subtotalMinor,
+                taxMinor: taxMinor,
+                serviceChargeMinor: serviceChargeMinor,
+              ),
+        GroupExpenseSplitMethod.unequal =>
+          ref
+              .read(unequalGroupExpenseSplitCalculatorProvider)
+              .calculate(
+                expenseId: existingExpense.id,
+                payerId: existingExpense.payerId,
+                participantIds: uniqueParticipantIds,
+                subtotalSharesByParticipant: unequalSubtotalShares,
+                subtotalMinor: subtotalMinor,
+                taxMinor: taxMinor,
+                serviceChargeMinor: serviceChargeMinor,
+              ),
+        GroupExpenseSplitMethod.lineItem =>
+          ref
+              .read(lineItemGroupExpenseSplitCalculatorProvider)
+              .calculate(
+                expenseId: existingExpense.id,
+                payerId: existingExpense.payerId,
+                participantIds: uniqueParticipantIds,
+                items: items,
+                subtotalMinor: subtotalMinor,
+                taxMinor: taxMinor,
+                serviceChargeMinor: serviceChargeMinor,
+              ),
+      };
+
+      final trimmedNote = note?.trim();
+
+      final updatedExpense = GroupExpense(
+        id: existingExpense.id,
+        groupId: existingExpense.groupId,
+        payerId: existingExpense.payerId,
+        title: trimmedTitle,
+        participantIds: uniqueParticipantIds,
+        splitMethod: splitMethod,
+        subtotalMinor: subtotalMinor,
+        taxMinor: taxMinor,
+        serviceChargeMinor: serviceChargeMinor,
+        totalMinor: totalMinor,
+        currency: existingExpense.currency,
+        paymentMethod: paymentMethod,
+        occurredAt: occurredAt,
+        note: trimmedNote == null || trimmedNote.isEmpty ? null : trimmedNote,
+        settlementStatus: GroupExpenseSettlementStatus.unsettled,
+        aiAssisted:
+            aiAssisted || lineItems.any((lineItem) => lineItem.aiSuggested),
+        createdBy: existingExpense.createdBy,
+        createdAt: existingExpense.createdAt,
+      );
+
+      await ref.read(updateGroupExpenseProvider)(
+        expense: updatedExpense,
+        allocations: allocations,
+        items: items,
+      );
+    });
+
+    if (!state.hasError) {
+      final reference = (
+        groupId: existingExpense.groupId,
+        expenseId: existingExpense.id,
+      );
+
+      ref.invalidate(groupExpenseProvider(reference));
+      ref.invalidate(groupExpenseItemsProvider(reference));
+      ref.invalidate(groupExpenseAllocationsProvider(reference));
+      ref.invalidate(groupExpensesProvider(existingExpense.groupId));
+    }
+
+    return !state.hasError;
+  }
+
+  Future<bool> deleteExpense({required GroupExpense expense}) async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(() async {
+      final authenticatedUser = ref.read(authenticationStateProvider).value;
+
+      if (authenticatedUser == null) {
+        throw StateError('The user must be signed in.');
+      }
+
+      if (authenticatedUser.uid != expense.payerId) {
+        throw StateError('Only the expense payer can delete this expense.');
+      }
+
+      if (expense.settlementStatus != GroupExpenseSettlementStatus.unsettled) {
+        throw StateError(
+          'An expense with recorded payments cannot be deleted.',
+        );
+      }
+
+      await ref.read(deleteGroupExpenseProvider)(
+        groupId: expense.groupId,
+        expenseId: expense.id,
+      );
+    });
+
+    if (!state.hasError) {
+      final reference = (groupId: expense.groupId, expenseId: expense.id);
+
+      ref.invalidate(groupExpenseProvider(reference));
+      ref.invalidate(groupExpenseItemsProvider(reference));
+      ref.invalidate(groupExpenseAllocationsProvider(reference));
+      ref.invalidate(groupExpensesProvider(expense.groupId));
+    }
+
+    return !state.hasError;
+  }
+
+  Future<bool> recordSettlement({
+    required String groupId,
+    required String expenseId,
+    required String payerId,
+    required String participantId,
+    required int amountMinor,
+    required String currency,
+    required PaymentMethod paymentMethod,
+    required DateTime paidAt,
+    String? note,
+  }) async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(() async {
+      final authenticatedUser = ref.read(authenticationStateProvider).value;
+
+      if (authenticatedUser == null) {
+        throw StateError('The user must be signed in.');
+      }
+
+      if (authenticatedUser.uid != payerId) {
+        throw StateError('Only the expense payer can record the payment.');
+      }
+
+      final trimmedNote = note?.trim();
+
+      final settlement = GroupExpenseSettlement(
+        id: const Uuid().v4(),
+        groupId: groupId,
+        expenseId: expenseId,
+        payerId: payerId,
+        participantId: participantId,
+        amountMinor: amountMinor,
+        currency: currency,
+        paymentMethod: paymentMethod,
+        paidAt: paidAt,
+        recordedBy: authenticatedUser.uid,
+        note: trimmedNote == null || trimmedNote.isEmpty ? null : trimmedNote,
+      );
+
+      await ref.read(recordGroupExpenseSettlementProvider)(
+        settlement: settlement,
+      );
+    });
+
+    if (!state.hasError) {
+      final reference = (groupId: groupId, expenseId: expenseId);
+
+      ref.invalidate(groupExpenseProvider(reference));
+      ref.invalidate(groupExpenseAllocationsProvider(reference));
       ref.invalidate(groupExpensesProvider(groupId));
     }
 

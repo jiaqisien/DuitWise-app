@@ -7,7 +7,6 @@ import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../app/router.dart';
 import '../../../../core/domain/value_objects/money.dart';
-import '../../../../core/presentation/widgets/app_form_field_shadow.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../application/group_expense_providers.dart';
@@ -192,33 +191,54 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
   }
 
   Widget _buildSearchField() {
-    return AppFormFieldShadow(
+    return Container(
+      height: 36,
+      decoration: BoxDecoration(
+        color: AppColours.white,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
+        ],
+      ),
       child: TextField(
         controller: _searchController,
         textInputAction: TextInputAction.search,
         style: const TextStyle(
-          fontFamily: 'Farsan',
           color: AppColours.ink,
-          fontSize: 19,
-          letterSpacing: 0.4,
+          fontSize: 15,
+          letterSpacing: 0.5,
         ),
-        decoration: AppStyles.formFieldDecoration(
-          labelText: 'Search expenses',
+        decoration: InputDecoration(
+          hintText: 'Search expenses',
+          hintStyle: const TextStyle(
+            color: AppColours.mutedText,
+            fontSize: 15,
+            letterSpacing: 0.5,
+          ),
           suffixIcon: _searchQuery.isEmpty
-              ? const Icon(
-                  Icons.search_rounded,
-                  color: AppColours.ink,
-                  size: 21,
-                )
+              ? const Icon(Icons.search, color: AppColours.ink, size: 20)
               : IconButton(
                   tooltip: 'Clear search',
                   onPressed: _clearSearch,
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(
                     Icons.close_rounded,
                     color: AppColours.ink,
-                    size: 21,
+                    size: 20,
                   ),
                 ),
+          filled: false,
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(16, 15, 8, 6),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
         ),
         onChanged: (value) {
           setState(() {
@@ -284,11 +304,11 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
 
     final message = hasSearch && hasMonthlyExpenses
         ? 'Try another expense title, payer name, or amount.'
-        : 'Select another month or add a group expense.';
+        : null;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(24, 45, 24, 30),
+      padding: const EdgeInsets.fromLTRB(24, 80, 24, 30),
       children: [
         Icon(
           hasSearch && hasMonthlyExpenses
@@ -307,16 +327,18 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
             fontSize: 20,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontFamily: 'Farsan',
-            color: AppColours.mutedText,
-            fontSize: 16,
+        if (message != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.mutedText,
+              fontSize: 16,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -346,7 +368,7 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
 
           if (row is DateTime) {
             return Padding(
-              padding: EdgeInsets.only(top: index == 0 ? 3 : 9, bottom: 10),
+              padding: EdgeInsets.only(top: index == 0 ? 8 : 9, bottom: 10),
               child: Text(
                 _formatDateHeading(row),
                 style: const TextStyle(
@@ -406,18 +428,26 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
             });
           },
         ),
-        _YearSelector(
-          selectedYear: _selectedYear,
-          years: availableYears,
-          onYearSelected: (year) {
-            setState(() {
-              _selectedYear = year;
-            });
-          },
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(17, 16, 17, 0),
-          child: _buildSearchField(),
+          child: Row(
+            children: [
+              Expanded(child: _buildSearchField()),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 105,
+                child: _YearSelector(
+                  selectedYear: _selectedYear,
+                  years: availableYears,
+                  onYearSelected: (year) {
+                    setState(() {
+                      _selectedYear = year;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
         _buildMonthlySummary(
           monthlyCount: monthlyExpenses.length,
@@ -546,18 +576,17 @@ class _YearSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 38,
-      margin: const EdgeInsets.fromLTRB(17, 20, 17, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: AppColours.signInYellow,
         border: Border.all(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x30000000),
-            offset: Offset(0, 2),
-            blurRadius: 3,
+            color: Color(0x18000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
           ),
         ],
       ),
@@ -582,7 +611,7 @@ class _YearSelector extends StatelessWidget {
             return years.map((year) {
               return Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Year: $year'),
+                child: Text(year.toString()),
               );
             }).toList();
           },
@@ -812,7 +841,7 @@ class _AddExpenseAction extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: onPressed,
         style: AppStyles.successActionButton,
-        icon: const Icon(Icons.receipt_long_outlined, size: 17),
+        icon: const Icon(Icons.add_rounded, size: 19),
         label: const Text('Add group expense'),
       ),
     );

@@ -1,0 +1,86 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/entities/group_participant_balance.dart';
+import 'group_expense_providers.dart';
+import 'group_providers.dart';
+
+final groupBalanceSummaryProvider = FutureProvider.autoDispose
+    .family<List<GroupParticipantBalance>, String>((ref, groupId) async {
+      final expenses = await ref.watch(groupExpensesProvider(groupId).future);
+
+      final guests = await ref.watch(groupGuestsProvider(groupId).future);
+
+      final repository = ref.watch(groupExpenseRepositoryProvider);
+
+      final linkedGuestIds = <String, String>{};
+
+      for (final guest in guests) {
+        final linkedUserId = guest.linkedUserId;
+
+        if (linkedUserId != null) {
+          linkedGuestIds[guest.guestId] = linkedUserId;
+        }
+      }
+
+      final allocationGroups = await Future.wait(
+        expenses.map((expense) {
+          return repository.getGroupExpenseAllocations(
+            groupId: groupId,
+            expenseId: expense.id,
+          );
+        }),
+      );
+
+      final amountsOwed = <String, int>{};
+      final amountsReceivable = <String, int>{};
+
+      for (var index = 0; index < expenses.length; index++) {
+        final expense = expenses[index];
+        final allocations = allocationGroups[index];
+
+        for (final allocation in allocations) {
+          if (allocation.userId == expense.payerId ||
+              allocation.outstandingMinor <= 0) {
+            continue;
+          }
+
+          final participantId =
+              linkedGuestIds[allocation.userId] ?? allocation.userId;
+
+          final payerId = linkedGuestIds[expense.payerId] ?? expense.payerId;
+
+          amountsOwed.update(
+            participantId,
+            (amount) => amount + allocation.outstandingMinor,
+            ifAbsent: () => allocation.outstandingMinor,
+          );
+
+          amountsReceivable.update(
+            payerId,
+            (amount) => amount + allocation.outstandingMinor,
+            ifAbsent: () => allocation.outstandingMinor,
+          );
+        }
+      }
+
+      final participantIds = <String>{
+        ...amountsOwed.keys,
+        ...amountsReceivable.keys,
+      };
+
+      final balances = participantIds
+          .map(
+            (participantId) => GroupParticipantBalance(
+              participantId: participantId,
+              owesMinor: amountsOwed[participantId] ?? 0,
+              receivableMinor: amountsReceivable[participantId] ?? 0,
+            ),
+          )
+          .toList(growable: false);
+
+      balances.sort((first, second) {
+        return second.netMinor.compareTo(first.netMinor);
+      });
+
+      return balances;
+    });

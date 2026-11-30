@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/router.dart';
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/domain/value_objects/money.dart';
@@ -20,6 +21,11 @@ import '../../domain/entities/group_expense_allocation.dart';
 import '../../domain/entities/group_expense_item.dart';
 import '../../domain/entities/group_member.dart';
 import '../../domain/entities/group_guest.dart';
+import '../../../authentication/application/authentication_providers.dart';
+import '../widgets/record_group_expense_settlement_dialog.dart';
+import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
+import '../../application/group_expense_controller.dart';
+import 'group_expense_form_screen.dart';
 
 class GroupExpenseDetailsArguments {
   const GroupExpenseDetailsArguments({
@@ -104,10 +110,94 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
     ref.invalidate(groupExpenseAllocationsProvider(reference));
   }
 
+  Future<void> _editExpense(
+    BuildContext context,
+    WidgetRef ref,
+    GroupExpense expense,
+    List<GroupExpenseItem> items,
+    List<GroupExpenseAllocation> allocations,
+  ) async {
+    final updated = await context.push<bool>(
+      AppRoutes.addGroupExpense,
+      extra: GroupExpenseFormArguments(
+        group: group,
+        expense: expense,
+        items: items,
+        allocations: allocations,
+      ),
+    );
+
+    if (updated != true || !context.mounted) {
+      return;
+    }
+
+    final reference = (groupId: group.id, expenseId: expense.id);
+
+    _retryAll(ref, reference);
+  }
+
+  Future<void> _deleteExpense(
+    BuildContext context,
+    WidgetRef ref,
+    GroupExpense expense,
+  ) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Delete group expense?',
+      message:
+          'This group expense, its item details, and participant shares will be permanently removed.',
+      cancelLabel: 'Keep expense',
+      confirmLabel: 'Delete expense',
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    final succeeded = await ref
+        .read(groupExpenseControllerProvider.notifier)
+        .deleteExpense(expense: expense);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (succeeded) {
+      final messenger = ScaffoldMessenger.of(context);
+
+      context.pop();
+
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Group expense deleted successfully.',
+            style: TextStyle(fontFamily: 'Farsan', fontSize: 17),
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Unable to delete the group expense. Please try again.',
+          style: TextStyle(fontFamily: 'Farsan', fontSize: 17),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reference = (groupId: group.id, expenseId: expenseId);
 
+    final currentUserId = ref.watch(authenticationStateProvider).value?.uid;
+
+    final controllerState = ref.watch(groupExpenseControllerProvider);
+
+    final isProcessing = controllerState.isLoading;
     final expenseValue = ref.watch(groupExpenseProvider(reference));
     final itemsValue = ref.watch(groupExpenseItemsProvider(reference));
     final allocationsValue = ref.watch(
@@ -144,6 +234,19 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
           if (expense == null) {
             return const _MissingExpense();
           }
+
+          final canManageExpense =
+              currentUserId == expense.payerId &&
+              expense.settlementStatus ==
+                  GroupExpenseSettlementStatus.unsettled;
+
+          final loadedItems = itemsValue.value;
+          final loadedAllocations = allocationsValue.value;
+
+          final canEditExpense =
+              canManageExpense &&
+              loadedItems != null &&
+              loadedAllocations != null;
 
           final payerName = _memberName(members, expense.payerId);
 
@@ -240,9 +343,77 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
                     memberName: (participantId) {
                       return _participantName(members, guests, participantId);
                     },
+                    canRecordPayments: currentUserId == expense.payerId,
+                    onRecordPayment: (allocation, participantName) async {
+                      final recorded = await showDialog<bool>(
+                        context: context,
+                        builder: (context) {
+                          return RecordGroupExpenseSettlementDialog(
+                            expense: expense,
+                            allocation: allocation,
+                            participantName: participantName,
+                          );
+                        },
+                      );
+
+                      if (recorded == true && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Payment recorded successfully.',
+                              style: TextStyle(
+                                fontFamily: 'Farsan',
+                                fontSize: 17,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                    },
                   );
                 },
               ),
+              if (canManageExpense) ...[
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: isProcessing || !canEditExpense
+                      ? null
+                      : () {
+                          _editExpense(
+                            context,
+                            ref,
+                            expense,
+                            loadedItems,
+                            loadedAllocations,
+                          );
+                        },
+                  style: AppStyles.primaryActionButton,
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('Edit group expense'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: isProcessing
+                      ? null
+                      : () {
+                          _deleteExpense(context, ref, expense);
+                        },
+                  style: AppStyles.destructiveActionButton,
+                  icon: isProcessing
+                      ? const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            color: AppColours.deleteRed,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.delete_outline_rounded, size: 17),
+                  label: Text(
+                    isProcessing ? 'Deleting...' : 'Delete group expense',
+                  ),
+                ),
+              ],
             ],
           );
         },
@@ -466,8 +637,7 @@ class _ItemAssignmentsCard extends StatefulWidget {
   final String Function(String participantId) participantName;
 
   @override
-  State<_ItemAssignmentsCard> createState() =>
-      _ItemAssignmentsCardState();
+  State<_ItemAssignmentsCard> createState() => _ItemAssignmentsCardState();
 }
 
 class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
@@ -487,16 +657,12 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
             decoration: BoxDecoration(
               color: AppColours.paleYellow,
               borderRadius: _isExpanded
-                  ? const BorderRadius.vertical(
-                      top: Radius.circular(18),
-                    )
+                  ? const BorderRadius.vertical(top: Radius.circular(18))
                   : BorderRadius.circular(18),
             ),
             child: InkWell(
               borderRadius: _isExpanded
-                  ? const BorderRadius.vertical(
-                      top: Radius.circular(18),
-                    )
+                  ? const BorderRadius.vertical(top: Radius.circular(18))
                   : BorderRadius.circular(18),
               onTap: () {
                 setState(() {
@@ -504,15 +670,15 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                 });
               },
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 12, 13),
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 11),
                 child: Row(
                   children: [
                     const Icon(
                       Icons.assignment_ind_outlined,
                       color: AppColours.ink,
-                      size: 21,
+                      size: 18,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
                         'Item assignments',
@@ -520,7 +686,8 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                           fontFamily: 'Farsan',
                           color: AppColours.ink,
                           fontSize: 20,
-                          letterSpacing: 0.5,
+                          height: 1,
+                          letterSpacing: 0.7,
                         ),
                       ),
                     ),
@@ -530,7 +697,7 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                       child: const Icon(
                         Icons.keyboard_arrow_down_rounded,
                         color: AppColours.ink,
-                        size: 25,
+                        size: 22,
                       ),
                     ),
                   ],
@@ -539,11 +706,8 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
             ),
           ),
           if (_isExpanded) ...[
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColours.ink,
-            ),
+            const Divider(height: 1, thickness: 1, color: AppColours.ink),
+
             if (widget.items.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(16),
@@ -558,11 +722,7 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                 ),
               )
             else
-              for (
-                var index = 0;
-                index < widget.items.length;
-                index++
-              ) ...[
+              for (var index = 0; index < widget.items.length; index++) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
                   child: Row(
@@ -575,10 +735,7 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                         decoration: BoxDecoration(
                           color: AppColours.white,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColours.ink,
-                            width: 1,
-                          ),
+                          border: Border.all(color: AppColours.ink, width: 1),
                         ),
                         child: Text(
                           '${index + 1}',
@@ -605,10 +762,7 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                               ),
                             ),
                             const SizedBox(height: 7),
-                            if (widget
-                                .items[index]
-                                .participantIds
-                                .isEmpty)
+                            if (widget.items[index].participantIds.isEmpty)
                               const Text(
                                 'No participants assigned',
                                 style: TextStyle(
@@ -621,30 +775,29 @@ class _ItemAssignmentsCardState extends State<_ItemAssignmentsCard> {
                               Wrap(
                                 spacing: 7,
                                 runSpacing: 7,
-                                children: widget
-                                    .items[index]
-                                    .participantIds
+                                children: widget.items[index].participantIds
                                     .map(
                                       (participantId) => Container(
-                                        padding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: AppColours.signInYellow,
                                           border: Border.all(
                                             color: AppColours.ink,
                                             width: 1,
                                           ),
-                                          borderRadius: BorderRadius.circular(999),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             const Icon(
                                               Icons.person_outline,
-                                              color:AppColours.ink,
+                                              color: AppColours.ink,
                                               size: 14,
                                             ),
                                             const SizedBox(width: 4),
@@ -689,11 +842,16 @@ class _MemberSharesCard extends StatelessWidget {
     required this.allocations,
     required this.currency,
     required this.memberName,
+    required this.canRecordPayments,
+    required this.onRecordPayment,
   });
 
   final List<GroupExpenseAllocation> allocations;
   final String currency;
   final String Function(String userId) memberName;
+  final bool canRecordPayments;
+  final void Function(GroupExpenseAllocation allocation, String participantName)
+  onRecordPayment;
 
   @override
   Widget build(BuildContext context) {
@@ -707,19 +865,17 @@ class _MemberSharesCard extends StatelessWidget {
           Container(
             decoration: const BoxDecoration(
               color: AppColours.paleYellow,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(18),
-              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
             ),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 11),
             child: const Row(
               children: [
                 Icon(
                   Icons.people_alt_outlined,
                   color: AppColours.ink,
-                  size: 21,
+                  size: 18,
                 ),
-                SizedBox(width: 10),
+                SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Participant shares',
@@ -727,18 +883,15 @@ class _MemberSharesCard extends StatelessWidget {
                       fontFamily: 'Farsan',
                       color: AppColours.ink,
                       fontSize: 20,
-                      letterSpacing: 0.5,
+                      height: 1,
+                      letterSpacing: 0.7,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColours.ink,
-          ),
+          const Divider(height: 1, thickness: 1, color: AppColours.ink),
           if (allocations.isEmpty)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 6, 16, 18),
@@ -764,6 +917,15 @@ class _MemberSharesCard extends StatelessWidget {
                 allocation: allocations[index],
                 currency: currency,
                 memberName: memberName(allocations[index].userId),
+                onRecordPayment:
+                    canRecordPayments && allocations[index].outstandingMinor > 0
+                    ? () {
+                        onRecordPayment(
+                          allocations[index],
+                          memberName(allocations[index].userId),
+                        );
+                      }
+                    : null,
               ),
             ],
         ],
@@ -777,11 +939,13 @@ class _AllocationRow extends StatelessWidget {
     required this.allocation,
     required this.currency,
     required this.memberName,
+    required this.onRecordPayment,
   });
 
   final GroupExpenseAllocation allocation;
   final String currency;
   final String memberName;
+  final VoidCallback? onRecordPayment;
 
   String get _statusLabel {
     return switch (allocation.status) {
@@ -867,6 +1031,22 @@ class _AllocationRow extends StatelessWidget {
                     fontSize: 15,
                   ),
                 ),
+                if (onRecordPayment != null) ...[
+                  const SizedBox(height: 5),
+                  TextButton(
+                    onPressed: onRecordPayment,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColours.activeGreen,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Record payment',
+                      style: TextStyle(fontFamily: 'Farsan', fontSize: 15),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

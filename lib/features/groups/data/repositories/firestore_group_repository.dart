@@ -54,6 +54,14 @@ class FirestoreGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<void> archiveGroup({
+    required String groupId,
+    required String ownerId,
+  }) {
+    return _dataSource.archiveGroup(groupId: groupId, ownerId: ownerId);
+  }
+
+  @override
   Future<void> linkGroupGuest({
     required String groupId,
     required String guestId,

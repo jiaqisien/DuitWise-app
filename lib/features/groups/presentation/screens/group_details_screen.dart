@@ -6,8 +6,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
-import '../../../../core/presentation/widgets/app_detail_row.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../application/group_controller.dart';
 import '../../application/group_providers.dart';
 import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_member.dart';
@@ -21,6 +21,11 @@ import '../../application/group_invitation_providers.dart';
 import '../../domain/entities/group_invitation.dart';
 import '../../domain/entities/group_guest.dart';
 import 'group_expenses_screen.dart';
+import '../../../../core/domain/value_objects/money.dart';
+import '../../application/group_balance_providers.dart';
+import '../../domain/entities/group_participant_balance.dart';
+
+enum _GroupMenuAction { archive }
 
 class GroupDetailsScreen extends ConsumerWidget {
   const GroupDetailsScreen({required this.group, super.key});
@@ -32,10 +37,22 @@ class GroupDetailsScreen extends ConsumerWidget {
       return 'Not available';
     }
 
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
 
-    return '$day/$month/${date.year}';
+    return '${date.day} ${monthNames[date.month - 1]} ${date.year}';
   }
 
   Future<void> _showInvitationDialog(
@@ -76,60 +93,163 @@ class GroupDetailsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _archiveGroup(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showAppConfirmationDialog(
+      context: context,
+      title: 'Archive this group?',
+      message:
+          'The group will be removed from your active group list. All outstanding balances must be settled before the group can be archived.',
+      cancelLabel: 'Keep group',
+      confirmLabel: 'Archive group',
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final archived = await ref
+        .read(groupControllerProvider.notifier)
+        .archiveGroup(group: group);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (archived) {
+      router.pop();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The group was archived successfully.',
+            style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final error = ref.read(groupControllerProvider).error;
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          error is StateError
+              ? error.message
+              : 'The group could not be archived. Settle all outstanding balances and try again.',
+          style: const TextStyle(fontFamily: 'Farsan', fontSize: 18),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUserId = ref.watch(authenticationStateProvider).value?.uid;
     final isGroupOwner = currentUserId == group.ownerId;
+    final groupOperationState = ref.watch(groupControllerProvider);
 
     return AppPageScaffold(
       title: 'Group details',
       onBack: () => context.pop(),
+      headerTrailing: isGroupOwner && group.status == GroupStatus.active
+          ? PopupMenuButton<_GroupMenuAction>(
+              tooltip: 'Group actions',
+              enabled: !groupOperationState.isLoading,
+              color: AppColours.white,
+              shape: RoundedRectangleBorder(
+                side: const BorderSide(color: AppColours.ink, width: 1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              icon: groupOperationState.isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColours.ink,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.more_vert_rounded,
+                      color: AppColours.ink,
+                      size: 23,
+                    ),
+              onSelected: (action) {
+                if (action == _GroupMenuAction.archive) {
+                  _archiveGroup(context, ref);
+                }
+              },
+              itemBuilder: (context) {
+                return const [
+                  PopupMenuItem<_GroupMenuAction>(
+                    value: _GroupMenuAction.archive,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.archive_outlined,
+                          color: AppColours.deleteRed,
+                          size: 20,
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Archive group',
+                          style: TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.deleteRed,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ];
+              },
+            )
+          : null,
       child: DefaultTabController(
-        length: 2,
+        length: 3,
         initialIndex: 0,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: _EntranceAnimation(
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: AppStyles.outlinedSurface(
-                    color: AppColours.white,
-                    radius: 19,
+            _EntranceAnimation(
+              child: Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: AppColours.ink, width: 1),
                   ),
-                  child: TabBar(
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor: Colors.transparent,
-                    labelColor: AppColours.ink,
-                    unselectedLabelColor: AppColours.mutedText,
-                    overlayColor: WidgetStatePropertyAll(
-                      AppColours.signInYellow.withValues(alpha: 0.12),
-                    ),
-                    indicator: BoxDecoration(
-                      color: AppColours.signInYellow,
-                      border: Border.all(color: AppColours.ink, width: 1),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    labelStyle: const TextStyle(
-                      fontFamily: 'Farsan',
-                      fontSize: 17,
-                      letterSpacing: 0.5,
-                    ),
-                    unselectedLabelStyle: const TextStyle(
-                      fontFamily: 'Farsan',
-                      fontSize: 17,
-                      letterSpacing: 0.5,
-                    ),
-                    tabs: const [
-                      Tab(height: 30, text: 'Members'),
-                      Tab(height: 30, text: 'Expenses'),
-                    ],
+                ),
+                child: TabBar(
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  labelPadding: EdgeInsets.zero,
+                  dividerColor: Colors.transparent,
+                  labelColor: AppColours.ink,
+                  unselectedLabelColor: AppColours.mutedText,
+                  overlayColor: WidgetStatePropertyAll(
+                    AppColours.signInYellow.withValues(alpha: 0.12),
                   ),
+                  indicator: const BoxDecoration(
+                    color: AppColours.signInYellow,
+                  ),
+                  labelStyle: const TextStyle(
+                    fontFamily: 'Farsan',
+                    fontSize: 17,
+                    letterSpacing: 0.5,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontFamily: 'Farsan',
+                    fontSize: 17,
+                    letterSpacing: 0.5,
+                  ),
+                  tabs: const [
+                    _SegmentTab(text: 'Members'),
+                    _SegmentTab(text: 'Expenses', showLeftDivider: true),
+                    _SegmentTab(text: 'Balances', showLeftDivider: true),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 4),
             Expanded(
               child: TabBarView(
                 children: [
@@ -145,15 +265,15 @@ class GroupDetailsScreen extends ConsumerWidget {
                                 group.createdAt,
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 15),
                             _GroupMembersCard(groupId: group.id),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 15),
                             _GroupGuestsCard(
                               groupId: group.id,
                               isGroupOwner: isGroupOwner,
                             ),
                             if (isGroupOwner) ...[
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 15),
                               _ActiveInvitationsCard(groupId: group.id),
                             ],
                           ],
@@ -161,7 +281,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                       ),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(17, 11, 17, 14),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                         decoration: const BoxDecoration(
                           color: AppColours.background,
                           border: Border(
@@ -171,32 +291,29 @@ class GroupDetailsScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                        child: Row(
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                _showGuestDialog(context, ref);
-                              },
-                              style: AppStyles.successActionButton,
-                              icon: const Icon(
-                                Icons.person_add_outlined,
-                                size: 17,
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  _showGuestDialog(context, ref);
+                                },
+                                style: AppStyles.successActionButton,
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text('Add Guest'),
                               ),
-                              label: const Text('Add guest participant'),
                             ),
                             if (isGroupOwner) ...[
-                              const SizedBox(height: 10),
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  _showInvitationDialog(context, ref);
-                                },
-                                style: AppStyles.neutralActionButton,
-                                icon: const Icon(
-                                  Icons.person_add_alt_1_outlined,
-                                  size: 17,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    _showInvitationDialog(context, ref);
+                                  },
+                                  style: AppStyles.primaryActionButton,
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('Invite Member'),
                                 ),
-                                label: const Text('Invite registered member'),
                               ),
                             ],
                           ],
@@ -205,6 +322,15 @@ class GroupDetailsScreen extends ConsumerWidget {
                     ],
                   ),
                   _GroupExpensesCard(group: group),
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(33, 20, 20, 24),
+                    children: [
+                      _GroupBalanceSummaryCard(
+                        groupId: group.id,
+                        currency: group.defaultCurrency,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -251,50 +377,76 @@ class _GroupInformationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: AppStyles.outlinedSurface(
-        color: AppColours.white,
-        radius: 19,
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          AppDetailRow(
-            icon: Icons.groups_rounded,
-            label: 'Group name',
-            value: group.name,
+          SizedBox(
+            width: 60,
+            height: 60,
+            child: Image.asset(
+              'assets/images/group_detail_icon.png',
+              width: 70,
+              height: 70,
+              fit: BoxFit.contain,
+            ),
           ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColours.progressTrack,
-          ),
-          AppDetailRow(
-            icon: Icons.payments_outlined,
-            label: 'Default currency',
-            value: group.defaultCurrency,
-          ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColours.progressTrack,
-          ),
-          AppDetailRow(
-            icon: Icons.calendar_today_outlined,
-            label: 'Created on',
-            value: formattedCreatedDate,
-          ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColours.progressTrack,
-          ),
-          AppDetailRow(
-            icon: Icons.verified_user_outlined,
-            label: 'Group status',
-            value: group.status == GroupStatus.active ? 'Active' : 'Archived',
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  group.name,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 27,
+                    height: 1,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Created on $formattedCreatedDate',
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 17,
+                    height: 1,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SegmentTab extends StatelessWidget {
+  const _SegmentTab({required this.text, this.showLeftDivider = false});
+
+  final String text;
+  final bool showLeftDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 38,
+      width: double.infinity,
+      alignment: Alignment.center,
+      decoration: showLeftDivider
+          ? const BoxDecoration(
+              border: Border(left: BorderSide(color: AppColours.ink, width: 1)),
+            )
+          : null,
+      child: Text(text),
     );
   }
 }
@@ -307,6 +459,354 @@ class _GroupExpensesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GroupExpensesScreen(group: group, embedded: true);
+  }
+}
+
+class _GroupBalanceSummaryCard extends ConsumerWidget {
+  const _GroupBalanceSummaryCard({
+    required this.groupId,
+    required this.currency,
+  });
+
+  final String groupId;
+  final String currency;
+
+  String _participantName(
+    List<GroupMember> members,
+    List<GroupGuest> guests,
+    String participantId,
+  ) {
+    for (final member in members) {
+      if (member.userId == participantId) {
+        return member.displayNameSnapshot;
+      }
+    }
+
+    for (final guest in guests) {
+      if (guest.guestId == participantId) {
+        return '${guest.displayName} (Guest)';
+      }
+    }
+
+    return 'Group participant';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final balanceValue = ref.watch(groupBalanceSummaryProvider(groupId));
+
+    final members =
+        ref.watch(groupMembersProvider(groupId)).value ?? const <GroupMember>[];
+
+    final guests =
+        ref.watch(groupGuestsProvider(groupId)).value ?? const <GroupGuest>[];
+
+    return Container(
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 11),
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: AppColours.ink,
+                  size: 18,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Outstanding balances',
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 20,
+                      height: 1,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: AppColours.ink),
+          balanceValue.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(20),
+              child: CircularProgressIndicator(
+                color: AppColours.signInYellow,
+                strokeWidth: 2,
+              ),
+            ),
+            error: (error, stackTrace) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Unable to calculate group balances.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.deleteRed,
+                        fontSize: 20,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () {
+                        ref.invalidate(groupBalanceSummaryProvider(groupId));
+                      },
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              );
+            },
+            data: (balances) {
+              if (balances.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  child: Text(
+                    'All group balances are settled~',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.mutedText,
+                      fontSize: 17,
+                    ),
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  for (var index = 0; index < balances.length; index++) ...[
+                    if (index > 0)
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColours.progressTrack,
+                      ),
+                    _GroupBalanceRow(
+                      balance: balances[index],
+                      currency: currency,
+                      participantName: _participantName(
+                        members,
+                        guests,
+                        balances[index].participantId,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupBalanceRow extends StatelessWidget {
+  const _GroupBalanceRow({
+    required this.balance,
+    required this.currency,
+    required this.participantName,
+  });
+
+  final GroupParticipantBalance balance;
+  final String currency;
+  final String participantName;
+
+  @override
+  Widget build(BuildContext context) {
+    final amountOwed = Money(
+      minorUnits: balance.owesMinor,
+      currency: currency,
+    ).formatted;
+
+    final amountReceivable = Money(
+      minorUnits: balance.receivableMinor,
+      currency: currency,
+    ).formatted;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColours.paleYellow,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              participantName.isEmpty ? '?' : participantName[0].toUpperCase(),
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 20,
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  participantName,
+                  style: const TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.ink,
+                    fontSize: 20,
+                  ),
+                ),
+                if (balance.owesMinor > 0) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Owes: $amountOwed',
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.deleteRed,
+                      fontSize: 17,
+                    ),
+                  ),
+                ],
+                if (balance.receivableMinor > 0) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'To receive: $amountReceivable',
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.activeGreen,
+                      fontSize: 17,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CollapsibleParticipantSection extends StatefulWidget {
+  const _CollapsibleParticipantSection({
+    required this.icon,
+    required this.title,
+    required this.count,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final int count;
+  final Widget child;
+
+  @override
+  State<_CollapsibleParticipantSection> createState() =>
+      _CollapsibleParticipantSectionState();
+}
+
+class _CollapsibleParticipantSectionState
+    extends State<_CollapsibleParticipantSection> {
+  var _isExpanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final headerRadius = _isExpanded
+        ? const BorderRadius.vertical(top: Radius.circular(18))
+        : BorderRadius.circular(18);
+
+    return Column(
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: headerRadius,
+            onTap: () {
+              setState(() {
+                _isExpanded = !_isExpanded;
+              });
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColours.paleYellow,
+                borderRadius: headerRadius,
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 11),
+              child: Row(
+                children: [
+                  Icon(widget.icon, color: AppColours.ink, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 20,
+                        height: 1,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 28),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColours.white,
+                      border: Border.all(color: AppColours.ink, width: 1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      widget.count.toString(),
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 15,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    _isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: AppColours.ink,
+                    size: 21,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_isExpanded) ...[
+          const Divider(height: 1, thickness: 1, color: AppColours.ink),
+          widget.child,
+        ],
+      ],
+    );
   }
 }
 
@@ -371,87 +871,39 @@ class _GroupMembersCard extends ConsumerWidget {
           );
         },
         data: (members) {
-          return Column(
-            children: [
-              Container(
-                decoration: const BoxDecoration(
-                  color: AppColours.paleYellow,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(18),
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Group members',
-                        style: TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 20,
-                          height: 1,
-                          letterSpacing: 0.7,
+          return _CollapsibleParticipantSection(
+            icon: Icons.group_outlined,
+            title: 'Group members',
+            count: members.length,
+            child: members.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(22),
+                    child: Text(
+                      'No active members found.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.mutedText,
+                        fontSize: 18,
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var index = 0; index < members.length; index++) ...[
+                        _GroupMemberRow(
+                          member: members[index],
+                          isCurrentUser: members[index].userId == currentUserId,
                         ),
-                      ),
-                    ),
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 28),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColours.white,
-                        border: Border.all(color: AppColours.ink, width: 1),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        members.length.toString(),
-                        style: const TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 15,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColours.ink,
-              ),
-              if (members.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Text(
-                    'No active members found.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Farsan',
-                      color: AppColours.mutedText,
-                      fontSize: 18,
-                    ),
+                        if (index != members.length - 1)
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColours.progressTrack,
+                          ),
+                      ],
+                    ],
                   ),
-                )
-              else
-                for (var index = 0; index < members.length; index++) ...[
-                  _GroupMemberRow(
-                    member: members[index],
-                    isCurrentUser: members[index].userId == currentUserId,
-                  ),
-                  if (index != members.length - 1)
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColours.progressTrack,
-                    ),
-                ],
-            ],
           );
         },
       ),
@@ -500,6 +952,7 @@ class _GroupGuestsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final guestsValue = ref.watch(groupGuestsProvider(groupId));
+
     final members =
         ref.watch(groupMembersProvider(groupId)).value ?? const <GroupMember>[];
 
@@ -578,100 +1031,52 @@ class _GroupGuestsCard extends ConsumerWidget {
             return 'Registered member';
           }
 
-          return Column(
-            children: [
-              Container(
-                decoration: const BoxDecoration(
-                  color: AppColours.paleYellow,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(18),
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Guest participants',
-                        style: TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 20,
-                          height: 1,
-                          letterSpacing: 0.7,
+          return _CollapsibleParticipantSection(
+            icon: Icons.person_outline_rounded,
+            title: 'Guest participants',
+            count: guests.length,
+            child: guests.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(22),
+                    child: Text(
+                      'No guest participants added.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.mutedText,
+                        fontSize: 18,
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var index = 0; index < guests.length; index++) ...[
+                        _GroupGuestRow(
+                          guest: guests[index],
+                          linkedMemberName: linkedMemberName(guests[index]),
+                          onLink:
+                              isGroupOwner &&
+                                  guests[index].active &&
+                                  availableMembers.isNotEmpty
+                              ? () {
+                                  _showLinkDialog(
+                                    context,
+                                    ref,
+                                    guests[index],
+                                    availableMembers,
+                                  );
+                                }
+                              : null,
                         ),
-                      ),
-                    ),
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 28),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColours.white,
-                        border: Border.all(color: AppColours.ink, width: 1),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        guests.length.toString(),
-                        style: const TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 15,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColours.ink,
-              ),
-              if (guests.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Text(
-                    'No guest participants added.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Farsan',
-                      color: AppColours.mutedText,
-                      fontSize: 18,
-                    ),
+                        if (index != guests.length - 1)
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColours.progressTrack,
+                          ),
+                      ],
+                    ],
                   ),
-                )
-              else
-                for (var index = 0; index < guests.length; index++) ...[
-                  _GroupGuestRow(
-                    guest: guests[index],
-                    linkedMemberName: linkedMemberName(guests[index]),
-                    onLink:
-                        isGroupOwner &&
-                            guests[index].active &&
-                            availableMembers.isNotEmpty
-                        ? () {
-                            _showLinkDialog(
-                              context,
-                              ref,
-                              guests[index],
-                              availableMembers,
-                            );
-                          }
-                        : null,
-                  ),
-                  if (index != guests.length - 1)
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColours.progressTrack,
-                    ),
-                ],
-            ],
           );
         },
       ),
@@ -1302,94 +1707,56 @@ class _ActiveInvitationsCard extends ConsumerWidget {
           );
         },
         data: (invitations) {
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Active invitations',
-                        style: TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 22,
-                          height: 1,
-                          letterSpacing: 0.7,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 28),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColours.signInYellow,
-                        border: Border.all(color: AppColours.ink, width: 1),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        invitations.length.toString(),
-                        style: const TextStyle(
-                          fontFamily: 'Farsan',
-                          color: AppColours.ink,
-                          fontSize: 17,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColours.progressTrack,
-              ),
-              if (invitations.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.link_off_rounded,
-                        color: AppColours.mutedText,
-                        size: 29,
-                      ),
-                      SizedBox(height: 7),
-                      Text(
-                        'No active invitations.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Farsan',
+          return _CollapsibleParticipantSection(
+            icon: Icons.link_rounded,
+            title: 'Active invitations',
+            count: invitations.length,
+            child: invitations.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(22),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.link_off_rounded,
                           color: AppColours.mutedText,
-                          fontSize: 18,
+                          size: 29,
                         ),
-                      ),
+                        SizedBox(height: 7),
+                        Text(
+                          'No active invitations.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.mutedText,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (
+                        var index = 0;
+                        index < invitations.length;
+                        index++
+                      ) ...[
+                        _InvitationRow(
+                          invitation: invitations[index],
+                          isUpdating: isUpdating,
+                          onRevoke: () {
+                            _revokeInvitation(context, ref, invitations[index]);
+                          },
+                        ),
+                        if (index != invitations.length - 1)
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColours.progressTrack,
+                          ),
+                      ],
                     ],
                   ),
-                )
-              else
-                for (var index = 0; index < invitations.length; index++) ...[
-                  _InvitationRow(
-                    invitation: invitations[index],
-                    isUpdating: isUpdating,
-                    onRevoke: () {
-                      _revokeInvitation(context, ref, invitations[index]);
-                    },
-                  ),
-                  if (index != invitations.length - 1)
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColours.progressTrack,
-                    ),
-                ],
-            ],
           );
         },
       ),
@@ -1517,8 +1884,8 @@ class _GroupMemberRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             decoration: const BoxDecoration(
               color: AppColours.paleYellow,
               shape: BoxShape.circle,
@@ -1529,7 +1896,7 @@ class _GroupMemberRow extends StatelessWidget {
               style: const TextStyle(
                 fontFamily: 'Farsan',
                 color: AppColours.ink,
-                fontSize: 21,
+                fontSize: 18,
                 height: 1,
               ),
             ),

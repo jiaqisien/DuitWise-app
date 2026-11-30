@@ -22,6 +22,8 @@ abstract interface class GroupRepository {
     required String createdBy,
   });
 
+  Future<void> archiveGroup({required String groupId, required String ownerId});
+
   Future<void> linkGroupGuest({
     required String groupId,
     required String guestId,

@@ -70,7 +70,10 @@ class GroupsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupsValue = ref.watch(userGroupsProvider);
-
+    final groupCount = groupsValue.maybeWhen(
+      data: (groups) => groups.length,
+      orElse: () => 0,
+    );
     return ColoredBox(
       color: AppColours.background,
       child: SafeArea(
@@ -88,47 +91,73 @@ class GroupsScreen extends ConsumerWidget {
                 },
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 70),
                   children: [
-                    const _Introduction(),
-                    const SizedBox(height: 20),
                     Row(
                       children: [
                         Expanded(
-                          child: FilledButton.icon(
-                            style: AppStyles.primaryActionButton,
-                            onPressed: () {
-                              _showCreateGroupDialog(context, ref);
-                            },
-                            icon: const Icon(
-                              Icons.group_add_outlined,
-                              size: 19,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(19),
+                              boxShadow: const [AppStyles.gentleShadow],
                             ),
-                            label: const Text('Create group'),
+                            child: FilledButton.icon(
+                              style: AppStyles.primaryActionButton.copyWith(
+                                elevation: const WidgetStatePropertyAll(0),
+                              ),
+                              onPressed: () {
+                                _showCreateGroupDialog(context, ref);
+                              },
+                              icon: const Icon(
+                                Icons.group_add_outlined,
+                                size: 19,
+                              ),
+                              label: const Text('Create group'),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: OutlinedButton.icon(
-                            style: AppStyles.neutralActionButton,
-                            onPressed: () {
-                              _showJoinGroupDialog(context, ref);
-                            },
-                            icon: const Icon(Icons.link_rounded, size: 19),
-                            label: const Text('Join group'),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(19),
+                              boxShadow: const [AppStyles.gentleShadow],
+                            ),
+                            child: OutlinedButton.icon(
+                              style: AppStyles.neutralActionButton,
+                              onPressed: () {
+                                _showJoinGroupDialog(context, ref);
+                              },
+                              icon: const Icon(Icons.link_rounded, size: 19),
+                              label: const Text('Join group'),
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 30),
-                    const Text(
-                      'Your groups',
-                      style: TextStyle(
-                        fontFamily: 'Farsan',
-                        color: AppColours.ink,
-                        fontSize: 24,
-                        letterSpacing: 0.6,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Your groups',
+                          style: TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.ink,
+                            fontSize: 24,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        Text(
+                          '$groupCount ${groupCount == 1 ? 'group' : 'groups'}',
+                          style: const TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.mutedText,
+                            fontSize: 18,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     AnimatedSwitcher(
@@ -155,30 +184,32 @@ class GroupsScreen extends ConsumerWidget {
                             return const _EmptyGroups();
                           }
 
-                          return Column(
+                          return GridView.builder(
                             key: ValueKey(
                               groups.map((group) => group.id).join(),
                             ),
-                            children: [
-                              for (
-                                var index = 0;
-                                index < groups.length;
-                                index++
-                              ) ...[
-                                _AnimatedGroupCard(
-                                  index: index,
-                                  group: groups[index],
-                                  onPressed: () {
-                                    context.push(
-                                      AppRoutes.groupDetails,
-                                      extra: groups[index],
-                                    );
-                                  },
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: groups.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 16,
+                                  mainAxisExtent: 160,
                                 ),
-                                if (index != groups.length - 1)
-                                  const SizedBox(height: 16),
-                              ],
-                            ],
+                            itemBuilder: (context, index) {
+                              return _AnimatedGroupCard(
+                                index: index,
+                                group: groups[index],
+                                onPressed: () {
+                                  context.push(
+                                    AppRoutes.groupDetails,
+                                    extra: groups[index],
+                                  );
+                                },
+                              );
+                            },
                           );
                         },
                       ),
@@ -190,29 +221,6 @@ class GroupsScreen extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Introduction extends StatelessWidget {
-  const _Introduction();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(height: 3),
-        Text(
-          'Share expenses together',
-          style: TextStyle(
-            fontFamily: 'Farsan',
-            color: AppColours.ink,
-            fontSize: 27,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -272,9 +280,8 @@ class _GroupCardState extends State<_GroupCard> {
       duration: const Duration(milliseconds: 110),
       curve: Curves.easeOut,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 96),
         decoration: AppStyles.outlinedSurface(
-          color: AppColours.white,
+          color: AppColours.paleYellow,
           radius: 19,
         ),
         child: Material(
@@ -288,103 +295,76 @@ class _GroupCardState extends State<_GroupCard> {
             },
             onTap: widget.onPressed,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-              child: Row(
+              padding: const EdgeInsets.all(12),
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: const BoxDecoration(
-                        color: AppColours.paleYellow,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.groups_rounded,
-                        color: AppColours.ink,
-                        size: 25,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 15),
-                  Expanded(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        SizedBox(
+                          width: 60,
+                          height: 54,
+                          child: Image.asset(
+                            'assets/images/group_detail_icon.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        const SizedBox(height: 9),
                         Text(
                           widget.group.name,
-                          softWrap: true,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontFamily: 'Farsan',
                             color: AppColours.ink,
-                            fontSize: 22,
+                            fontSize: 21,
                             height: 1,
                             letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 7),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.people_outline_rounded,
-                              color: AppColours.mutedText,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '${widget.group.memberCount} '
-                              '${widget.group.memberCount == 1 ? 'member' : 'members'}',
-                              style: const TextStyle(
-                                fontFamily: 'Farsan',
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.people_outline_rounded,
                                 color: AppColours.mutedText,
-                                fontSize: 18,
-                                height: 1,
+                                size: 17,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Text(
+                                '${widget.group.memberCount} '
+                                '${widget.group.memberCount == 1 ? 'member' : 'members'}',
+                                maxLines: 1,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontFamily: 'Farsan',
+                                  color: AppColours.mutedText,
+                                  fontSize: 17,
+                                  height: 1,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColours.healthyGreen.withValues(
-                            alpha: 0.12,
-                          ),
-                          border: Border.all(
-                            color: AppColours.activeGreen,
-                            width: 1,
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'Active',
-                          style: TextStyle(
-                            fontFamily: 'Farsan',
-                            color: AppColours.activeGreen,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppColours.ink,
-                        size: 23,
-                      ),
-                    ],
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColours.ink,
+                      size: 21,
+                    ),
                   ),
                 ],
               ),
@@ -412,36 +392,29 @@ class _EmptyGroups extends StatelessWidget {
           child: Opacity(opacity: value.clamp(0, 1), child: child),
         );
       },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(22, 28, 22, 27),
-        decoration: AppStyles.outlinedSurface(color: AppColours.paleYellow),
-        child: const Column(
-          children: [
-            Icon(Icons.groups_outlined, color: AppColours.ink, size: 45),
-            SizedBox(height: 8),
-            Text(
-              'No groups yet',
-              style: TextStyle(
-                fontFamily: 'Farsan',
-                color: AppColours.ink,
-                fontSize: 24,
-                letterSpacing: 0.5,
-              ),
-            ),
-            SizedBox(height: 5),
-            Text(
-              'Create your first group or join one using an invitation code.',
-              textAlign: TextAlign.center,
-              softWrap: true,
-              style: TextStyle(
-                fontFamily: 'Farsan',
+      child: const SizedBox(
+        height: 220,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.groups_outlined,
+                size: 52,
                 color: AppColours.mutedText,
-                fontSize: 20,
-                height: 1.2,
               ),
-            ),
-          ],
+              SizedBox(height: 12),
+              Text(
+                'No groups yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColours.ink,
+                  fontSize: 20,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -603,22 +576,12 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Enter a clear shared expense group name.',
-                softWrap: true,
-                style: TextStyle(
-                  fontFamily: 'Farsan',
-                  color: AppColours.mutedText,
-                  fontSize: 18,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 25),
+              const SizedBox(height: 28),
               AppFormFieldShadow(
                 child: TextField(
                   controller: _groupNameController,
                   enabled: !isCreating,
+                  maxLength: 30,
                   autofocus: true,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.done,
@@ -656,7 +619,7 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
                   ),
                 ),
               ],
-              const SizedBox(height: 30),
+              const SizedBox(height: 15),
               FilledButton.icon(
                 style: AppStyles.primaryActionButton,
                 onPressed: isCreating ? null : _submit,
@@ -707,7 +670,7 @@ class _JoinGroupDialogState extends ConsumerState<_JoinGroupDialog> {
 
     if (compactCode.length != 8) {
       setState(() {
-        _errorText = 'Enter a valid eight-character code.';
+        _errorText = 'Enter a valid eight character code.';
       });
 
       return;
@@ -797,18 +760,7 @@ class _JoinGroupDialogState extends ConsumerState<_JoinGroupDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Enter the invitation code shared by the group owner.',
-                softWrap: true,
-                style: TextStyle(
-                  fontFamily: 'Farsan',
-                  color: AppColours.mutedText,
-                  fontSize: 18,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 25),
+              const SizedBox(height: 28),
               AppFormFieldShadow(
                 child: TextField(
                   controller: _codeController,
