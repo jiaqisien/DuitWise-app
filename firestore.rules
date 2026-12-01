@@ -192,6 +192,148 @@ service cloud.firestore {
             request.resource.data.source == 'receipt'
             && hasValidPersonalReceiptDetails()
           )
+          ||
+          (
+            request.resource.data.source == 'groupExpense'
+            && request.resource.data.receiptDetails == null
+          )
+          ||
+          (
+            request.resource.data.source == 'settlement'
+            && request.resource.data.receiptDetails == null
+          )
+        );
+    }
+
+    function isValidGroupExpensePersonalCreate(uid, transactionId) {
+      let groupId = request.resource.data.groupId;
+      let expenseId = request.resource.data.groupExpenseId;
+      let expensePath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId);
+      let allocationPath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)/allocations/$(uid);
+      let expense = getAfter(expensePath);
+      let allocation = getAfter(allocationPath);
+
+      return request.resource.data.source == 'groupExpense'
+        && request.resource.data.type == 'expense'
+        && request.resource.data.categoryId == 'expense_other'
+        && groupId is string
+        && groupId.size() > 0
+        && expenseId is string
+        && expenseId.size() > 0
+        && transactionId == expenseId
+        && request.resource.data.settlementId == null
+        && request.resource.data.recurringExpenseId == null
+        && request.resource.data.syncKey == expenseId
+        && expense.data.payerId == uid
+        && allocation.data.userId == uid
+        && allocation.data.shareMinor > 0
+        && request.resource.data.amountMinor == allocation.data.shareMinor
+        && request.resource.data.currency == expense.data.currency
+        && request.resource.data.occurredAt == expense.data.occurredAt
+        && request.resource.data.paymentMethod == expense.data.paymentMethod
+        && request.resource.data.aiAssisted == expense.data.aiAssisted
+        && (
+          request.auth.uid == expense.data.createdBy
+          || request.auth.uid == expense.data.payerId
+        );
+    }
+
+    function isValidSettlementPersonalCreate(uid, transactionId) {
+      let groupId = request.resource.data.groupId;
+      let expenseId = request.resource.data.groupExpenseId;
+      let settlementId = request.resource.data.settlementId;
+      let expensePath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId);
+      let settlementPath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)/settlements/$(settlementId);
+      let expense = getAfter(expensePath);
+      let settlement = getAfter(settlementPath);
+      let participantId = settlement.data.participantId;
+      let allocationPath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)/allocations/$(participantId);
+      let allocation = getAfter(allocationPath);
+
+      return request.resource.data.source == 'settlement'
+        && request.resource.data.type == 'expense'
+        && request.resource.data.categoryId == 'expense_other'
+        && groupId is string
+        && groupId.size() > 0
+        && expenseId is string
+        && expenseId.size() > 0
+        && settlementId is string
+        && settlementId.size() > 0
+        && request.resource.data.recurringExpenseId == null
+        && settlement.data.groupId == groupId
+        && settlement.data.expenseId == expenseId
+        && settlement.data.payerId == expense.data.payerId
+        && allocation.data.userId == participantId
+        && allocation.data.shareMinor > 0
+        && allocation.data.outstandingMinor == 0
+        && allocation.data.status == 'settled'
+        && request.resource.data.amountMinor == allocation.data.shareMinor
+        && request.resource.data.currency == expense.data.currency
+        && request.resource.data.occurredAt == settlement.data.paidAt
+        && request.resource.data.paymentMethod == settlement.data.paymentMethod
+        && request.resource.data.aiAssisted == expense.data.aiAssisted
+        && (
+          (
+            participantId == uid
+            && transactionId == expenseId
+            && request.resource.data.syncKey == expenseId
+            && isActiveGroupUser(groupId, uid)
+          )
+          ||
+          (
+            transactionId == settlementId
+            && request.resource.data.syncKey == settlementId
+            && getAfter(
+              /databases/$(database)/documents/groups/$(groupId)/guests/$(participantId)
+            ).data.linkedUserId == uid
+            && isActiveGroupUser(groupId, uid)
+          )
+        )
+        && (
+          request.auth.uid == expense.data.payerId
+          || isGroupOwner(groupId)
+        );
+    }
+
+    function isValidGroupExpensePersonalUpdate(uid, transactionId) {
+      let groupId = request.resource.data.groupId;
+      let expenseId = request.resource.data.groupExpenseId;
+      let expensePath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId);
+      let allocationPath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)/allocations/$(uid);
+      let expense = getAfter(expensePath);
+      let allocation = getAfter(allocationPath);
+
+      return resource.data.source == 'groupExpense'
+        && request.resource.data.source == 'groupExpense'
+        && transactionId == expenseId
+        && request.resource.data.settlementId == null
+        && request.resource.data.recurringExpenseId == null
+        && request.resource.data.syncKey == expenseId
+        && expense.data.payerId == uid
+        && request.auth.uid == uid
+        && expense.data.settlementStatus == 'unsettled'
+        && allocation.data.userId == uid
+        && allocation.data.shareMinor > 0
+        && request.resource.data.amountMinor == allocation.data.shareMinor
+        && request.resource.data.currency == expense.data.currency
+        && request.resource.data.occurredAt == expense.data.occurredAt
+        && request.resource.data.paymentMethod == expense.data.paymentMethod
+        && request.resource.data.aiAssisted == expense.data.aiAssisted;
+    }
+
+    function canDeleteGroupExpensePersonal(uid) {
+      let groupId = resource.data.groupId;
+      let expenseId = resource.data.groupExpenseId;
+      let expensePath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId);
+      let allocationPath = /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)/allocations/$(uid);
+
+      return request.auth.uid == uid
+        && resource.data.ownerId == uid
+        && resource.data.source == 'groupExpense'
+        && (
+          !existsAfter(expensePath)
+          || !existsAfter(allocationPath)
+          || getAfter(allocationPath).data.shareMinor == 0
         );
     }
 
@@ -855,38 +997,63 @@ service cloud.firestore {
       match /personalTransactions/{transactionId} {
         allow read: if isDocumentOwner(uid);
 
-        allow create: if isDocumentOwner(uid)
-          && hasValidPersonalTransactionFields(uid)
-          && request.resource.data.source in ['manual', 'receipt']
-          && request.resource.data.groupId == null
-          && request.resource.data.groupExpenseId == null
-          && request.resource.data.settlementId == null
-          && request.resource.data.recurringExpenseId == null
-          && request.resource.data.syncKey == null
+        allow create: if hasValidPersonalTransactionFields(uid)
+          && (
+            (
+              isDocumentOwner(uid)
+              && request.resource.data.source in ['manual', 'receipt']
+              && request.resource.data.groupId == null
+              && request.resource.data.groupExpenseId == null
+              && request.resource.data.settlementId == null
+              && request.resource.data.recurringExpenseId == null
+              && request.resource.data.syncKey == null
+            )
+            || isValidGroupExpensePersonalCreate(uid, transactionId)
+            || isValidSettlementPersonalCreate(uid, transactionId)
+          )
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
 
         allow update: if isDocumentOwner(uid)
           && resource.data.ownerId == uid
-          && resource.data.source in ['manual', 'receipt']
           && hasValidPersonalTransactionFields(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'type',
-            'amountMinor',
-            'occurredAt',
-            'categoryId',
-            'paymentMethod',
-            'note',
-            'receiptDetails',
-            'aiAssisted',
-            'updatedAt'
-          ])
+          && (
+            (
+              resource.data.source in ['manual', 'receipt']
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly([
+                  'type',
+                  'amountMinor',
+                  'occurredAt',
+                  'categoryId',
+                  'paymentMethod',
+                  'note',
+                  'receiptDetails',
+                  'aiAssisted',
+                  'updatedAt'
+                ])
+            )
+            || (
+              isValidGroupExpensePersonalUpdate(uid, transactionId)
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly([
+                  'amountMinor',
+                  'occurredAt',
+                  'paymentMethod',
+                  'note',
+                  'aiAssisted',
+                  'updatedAt'
+                ])
+            )
+          )
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.updatedAt == request.time;
 
-        allow delete: if isDocumentOwner(uid)
+        allow delete: if (
+          isDocumentOwner(uid)
           && resource.data.ownerId == uid
-          && resource.data.source in ['manual', 'receipt'];
+          && resource.data.source in ['manual', 'receipt']
+        ) || canDeleteGroupExpensePersonal(uid);
       }
 
       match /recurringExpenses/{recurringExpenseId} {

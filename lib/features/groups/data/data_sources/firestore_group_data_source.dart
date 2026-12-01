@@ -218,11 +218,117 @@ class FirestoreGroupDataSource {
       throw ArgumentError('The registered member is required.');
     }
 
-    await _groups.doc(groupId).collection('guests').doc(guestId).update({
+    final groupDocument = _groups.doc(groupId);
+    final guestDocument = groupDocument.collection('guests').doc(guestId);
+
+    final expenseSnapshot = await groupDocument
+        .collection('expenses')
+        .where('participantIds', arrayContains: guestId)
+        .get();
+
+    final backfills =
+        <
+          ({
+            DocumentReference<Map<String, dynamic>> document,
+            Map<String, Object?> data,
+          })
+        >[];
+
+    for (final expenseDocument in expenseSnapshot.docs) {
+      final expenseData = expenseDocument.data();
+
+      final allocationSnapshot = await expenseDocument.reference
+          .collection('allocations')
+          .doc(guestId)
+          .get();
+
+      final allocationData = allocationSnapshot.data();
+      final shareMinor = allocationData?['shareMinor'];
+      final outstandingMinor = allocationData?['outstandingMinor'];
+
+      if (shareMinor is! int ||
+          shareMinor <= 0 ||
+          outstandingMinor is! int ||
+          outstandingMinor > 0) {
+        continue;
+      }
+
+      final settlementSnapshot = await expenseDocument.reference
+          .collection('settlements')
+          .where('participantId', isEqualTo: guestId)
+          .get();
+
+      QueryDocumentSnapshot<Map<String, dynamic>>? latestSettlement;
+
+      for (final settlementDocument in settlementSnapshot.docs) {
+        final paidAt = settlementDocument.data()['paidAt'];
+        final latestPaidAt = latestSettlement?.data()['paidAt'];
+
+        if (paidAt is Timestamp &&
+            (latestPaidAt is! Timestamp ||
+                paidAt.compareTo(latestPaidAt) > 0)) {
+          latestSettlement = settlementDocument;
+        }
+      }
+
+      if (latestSettlement == null) {
+        continue;
+      }
+
+      final settlementData = latestSettlement.data();
+      final personalTransactionId = latestSettlement.id;
+      final personalTransactionDocument = _firestore
+          .collection('users')
+          .doc(linkedUserId)
+          .collection('personalTransactions')
+          .doc(personalTransactionId);
+
+      final existingPersonalTransaction = await personalTransactionDocument
+          .get();
+
+      if (existingPersonalTransaction.exists) {
+        continue;
+      }
+
+      backfills.add((
+        document: personalTransactionDocument,
+        data: {
+          'ownerId': linkedUserId,
+          'type': 'expense',
+          'amountMinor': shareMinor,
+          'currency': expenseData['currency'],
+          'occurredAt': settlementData['paidAt'],
+          'categoryId': 'expense_other',
+          'paymentMethod': settlementData['paymentMethod'],
+          'note': 'Group expense: ${expenseData['title']}',
+          'receiptDetails': null,
+          'source': 'settlement',
+          'groupId': groupId,
+          'groupExpenseId': expenseDocument.id,
+          'settlementId': latestSettlement.id,
+          'recurringExpenseId': null,
+          'syncKey': latestSettlement.id,
+          'status': 'confirmed',
+          'aiAssisted': expenseData['aiAssisted'],
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+      ));
+    }
+
+    final batch = _firestore.batch();
+
+    batch.update(guestDocument, {
       'linkedUserId': linkedUserId,
       'linkedAt': FieldValue.serverTimestamp(),
       'active': false,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    for (final backfill in backfills) {
+      batch.set(backfill.document, backfill.data);
+    }
+
+    await batch.commit();
   }
 }

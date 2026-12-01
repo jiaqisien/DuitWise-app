@@ -84,6 +84,9 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
     final isDeleting = controllerState.isLoading;
     final isIncome = transaction.type == PersonalTransactionType.income;
     final receiptDetails = transaction.receiptDetails;
+    final canManageTransaction =
+        transaction.source == PersonalTransactionSource.manual ||
+        transaction.source == PersonalTransactionSource.receipt;
 
     final categoryName = PredefinedTransactionCategories.nameFor(
       transaction.categoryId,
@@ -109,44 +112,48 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
             const SizedBox(height: 14),
             ReceiptBreakdownCard(
               merchantName: receiptDetails.merchantName,
-              items: receiptDetails.items.map(
-                (item) {
-                  return ReceiptBreakdownItem(
-                    name: item.name,
-                    quantity: item.quantity,
-                    unitAmountMinor: item.unitAmountMinor,
-                    subtotalMinor: item.subtotalMinor,
-                    categoryName: PredefinedTransactionCategories.nameFor(item.categoryId),
-                  );
-                },
-              ).toList(growable: false),
+              items: receiptDetails.items
+                  .map((item) {
+                    return ReceiptBreakdownItem(
+                      name: item.name,
+                      quantity: item.quantity,
+                      unitAmountMinor: item.unitAmountMinor,
+                      subtotalMinor: item.subtotalMinor,
+                      categoryName: PredefinedTransactionCategories.nameFor(
+                        item.categoryId,
+                      ),
+                    );
+                  })
+                  .toList(growable: false),
               subtotalMinor: receiptDetails.subtotalMinor,
               taxMinor: receiptDetails.taxMinor,
               serviceChargeMinor: receiptDetails.serviceChargeMinor,
             ),
           ],
-          const SizedBox(height: 34),
-          FilledButton.icon(
-            onPressed: isDeleting ? null : () => _editTransaction(context),
-            style: AppStyles.primaryActionButton,
-            icon: const Icon(Icons.edit_outlined, size: 17),
-            label: const Text('Edit transaction'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: isDeleting
-                ? null
-                : () => _deleteTransaction(context, ref),
-            style: AppStyles.destructiveActionButton,
-            icon: isDeleting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.delete_outline, size: 17),
-            label: Text(isDeleting ? 'Deleting...' : 'Delete transaction'),
-          ),
+          if (canManageTransaction) ...[
+            const SizedBox(height: 34),
+            FilledButton.icon(
+              onPressed: isDeleting ? null : () => _editTransaction(context),
+              style: AppStyles.primaryActionButton,
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: const Text('Edit transaction'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: isDeleting
+                  ? null
+                  : () => _deleteTransaction(context, ref),
+              style: AppStyles.destructiveActionButton,
+              icon: isDeleting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.delete_outline, size: 17),
+              label: Text(isDeleting ? 'Deleting...' : 'Delete transaction'),
+            ),
+          ],
         ],
       ),
     );

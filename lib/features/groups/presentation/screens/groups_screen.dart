@@ -309,7 +309,7 @@ class _GroupCardState extends State<_GroupCard> {
                           width: 60,
                           height: 54,
                           child: Image.asset(
-                            'assets/images/group_detail_icon.png',
+                            'assets/images/group_card_icon.png',
                             fit: BoxFit.contain,
                           ),
                         ),

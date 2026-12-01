@@ -19,6 +19,46 @@ class FirestoreGroupExpenseDataSource {
     return _firestore.collection('groups').doc(groupId).collection('expenses');
   }
 
+  CollectionReference<Map<String, dynamic>> _personalTransactions(
+    String ownerId,
+  ) {
+    return _firestore
+        .collection('users')
+        .doc(ownerId)
+        .collection('personalTransactions');
+  }
+
+  Map<String, Object?> _personalTransactionFields({
+    required String ownerId,
+    required GroupExpense expense,
+    required int amountMinor,
+    required String source,
+    required String synchronisationKey,
+    String? settlementId,
+    DateTime? occurredAt,
+    String? paymentMethod,
+  }) {
+    return {
+      'ownerId': ownerId,
+      'type': 'expense',
+      'amountMinor': amountMinor,
+      'currency': expense.currency,
+      'occurredAt': Timestamp.fromDate(occurredAt ?? expense.occurredAt),
+      'categoryId': 'expense_other',
+      'paymentMethod': paymentMethod ?? expense.paymentMethod.name,
+      'note': 'Group expense: ${expense.title}',
+      'receiptDetails': null,
+      'source': source,
+      'groupId': expense.groupId,
+      'groupExpenseId': expense.id,
+      'settlementId': settlementId,
+      'recurringExpenseId': null,
+      'syncKey': synchronisationKey,
+      'status': 'confirmed',
+      'aiAssisted': expense.aiAssisted,
+    };
+  }
+
   Stream<List<GroupExpense>> watchGroupExpenses({required String groupId}) {
     return _expenses(groupId)
         .orderBy('occurredAt', descending: true)
@@ -120,6 +160,28 @@ class FirestoreGroupExpenseDataSource {
       });
     }
 
+    final payerAllocation = allocations
+        .where((allocation) => allocation.userId == expense.payerId)
+        .firstOrNull;
+
+    if (payerAllocation != null && payerAllocation.shareMinor > 0) {
+      final personalTransactionDocument = _personalTransactions(
+        expense.payerId,
+      ).doc(expense.id);
+
+      batch.set(personalTransactionDocument, {
+        ..._personalTransactionFields(
+          ownerId: expense.payerId,
+          expense: expense,
+          amountMinor: payerAllocation.shareMinor,
+          source: 'groupExpense',
+          synchronisationKey: expense.id,
+        ),
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+
     await batch.commit();
 
     return expenseDocument.id;
@@ -210,6 +272,12 @@ class FirestoreGroupExpenseDataSource {
         .collection('items')
         .get();
 
+    final personalTransactionDocument = _personalTransactions(
+      expense.payerId,
+    ).doc(expense.id);
+
+    final personalTransactionSnapshot = await personalTransactionDocument.get();
+
     final updatedAllocationIds = allocations
         .map((allocation) => allocation.userId)
         .toSet();
@@ -255,6 +323,37 @@ class FirestoreGroupExpenseDataSource {
       });
     }
 
+    final payerAllocation = allocations
+        .where((allocation) => allocation.userId == expense.payerId)
+        .firstOrNull;
+
+    if (payerAllocation == null || payerAllocation.shareMinor == 0) {
+      if (personalTransactionSnapshot.exists) {
+        batch.delete(personalTransactionDocument);
+      }
+    } else {
+      final personalTransactionFields = _personalTransactionFields(
+        ownerId: expense.payerId,
+        expense: expense,
+        amountMinor: payerAllocation.shareMinor,
+        source: 'groupExpense',
+        synchronisationKey: expense.id,
+      );
+
+      if (personalTransactionSnapshot.exists) {
+        batch.update(personalTransactionDocument, {
+          ...personalTransactionFields,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        batch.set(personalTransactionDocument, {
+          ...personalTransactionFields,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    }
+
     await batch.commit();
   }
 
@@ -295,6 +394,12 @@ class FirestoreGroupExpenseDataSource {
 
     final itemSnapshot = await expenseDocument.collection('items').get();
 
+    final personalTransactionDocument = _personalTransactions(
+      expense.payerId,
+    ).doc(expense.id);
+
+    final personalTransactionSnapshot = await personalTransactionDocument.get();
+
     final batch = _firestore.batch();
 
     for (final document in allocationSnapshot.docs) {
@@ -306,6 +411,10 @@ class FirestoreGroupExpenseDataSource {
     }
 
     batch.delete(expenseDocument);
+
+    if (personalTransactionSnapshot.exists) {
+      batch.delete(personalTransactionDocument);
+    }
 
     await batch.commit();
   }
@@ -343,6 +452,8 @@ class FirestoreGroupExpenseDataSource {
       if (expenseData == null) {
         throw StateError('The group expense data is unavailable.');
       }
+
+      final expense = GroupExpenseMapper.fromFirestore(expenseSnapshot);
 
       if (expenseData['payerId'] != settlement.payerId) {
         throw StateError('Only the expense payer can record the payment.');
@@ -452,6 +563,49 @@ class FirestoreGroupExpenseDataSource {
 
       final expenseStatus = allSettled ? 'settled' : 'partiallySettled';
 
+      String? personalTransactionOwnerId;
+      String? personalTransactionId;
+      String? personalSynchronisationKey;
+      DocumentReference<Map<String, dynamic>>? personalTransactionDocument;
+
+      if (newOutstandingMinor == 0) {
+        final memberDocument = _firestore
+            .collection('groups')
+            .doc(settlement.groupId)
+            .collection('members')
+            .doc(settlement.participantId);
+
+        final memberSnapshot = await transaction.get(memberDocument);
+        final memberData = memberSnapshot.data();
+
+        if (memberSnapshot.exists && memberData?['status'] == 'active') {
+          personalTransactionOwnerId = settlement.participantId;
+          personalTransactionId = settlement.expenseId;
+          personalSynchronisationKey = settlement.expenseId;
+        } else {
+          final guestDocument = _firestore
+              .collection('groups')
+              .doc(settlement.groupId)
+              .collection('guests')
+              .doc(settlement.participantId);
+
+          final guestSnapshot = await transaction.get(guestDocument);
+          final linkedUserId = guestSnapshot.data()?['linkedUserId'];
+
+          if (linkedUserId is String && linkedUserId.isNotEmpty) {
+            personalTransactionOwnerId = linkedUserId;
+            personalTransactionId = settlement.id;
+            personalSynchronisationKey = settlement.id;
+          }
+        }
+      }
+
+      if (personalTransactionOwnerId != null && personalTransactionId != null) {
+        personalTransactionDocument = _personalTransactions(
+          personalTransactionOwnerId,
+        ).doc(personalTransactionId);
+      }
+
       transaction.set(settlementDocument, {
         ...GroupExpenseSettlementMapper.toFirestore(settlement),
         'createdAt': FieldValue.serverTimestamp(),
@@ -468,6 +622,31 @@ class FirestoreGroupExpenseDataSource {
         'settlementStatus': expenseStatus,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      if (personalTransactionDocument != null &&
+          personalTransactionOwnerId != null &&
+          personalSynchronisationKey != null) {
+        final participantShareMinor = allocationData['shareMinor'];
+
+        if (participantShareMinor is! int || participantShareMinor <= 0) {
+          throw StateError('The participant share is invalid.');
+        }
+
+        transaction.set(personalTransactionDocument, {
+          ..._personalTransactionFields(
+            ownerId: personalTransactionOwnerId,
+            expense: expense,
+            amountMinor: participantShareMinor,
+            source: 'settlement',
+            synchronisationKey: personalSynchronisationKey,
+            settlementId: settlement.id,
+            occurredAt: settlement.paidAt,
+            paymentMethod: settlement.paymentMethod.name,
+          ),
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
     });
   }
 }
