@@ -10,6 +10,7 @@ Future<bool> showAppConfirmationDialog({
   String cancelLabel = 'Keep',
   String confirmLabel = 'Delete',
   bool destructive = true,
+  bool confirmFirst = false,
   ButtonStyle? confirmButtonStyle,
 }) async {
   final confirmed = await showDialog<bool>(
@@ -66,28 +67,55 @@ Future<bool> showAppConfirmationDialog({
                   ),
                 ),
                 const SizedBox(height: 22),
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop(false);
-                  },
-                  style: AppStyles.primaryActionButton,
-                  child: Text(cancelLabel),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop(true);
-                  },
-                  style: confirmButtonStyle ??
-                      (destructive
-                          ? AppStyles.destructiveActionButton
-                          : AppStyles.primaryActionButton),
-                  icon: Icon(
-                    destructive ? Icons.delete_outline : Icons.check,
-                    size: 17,
+                if (confirmFirst) ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(true);
+                    },
+                    style:
+                        confirmButtonStyle ??
+                        (destructive
+                            ? AppStyles.destructiveActionButton
+                            : AppStyles.primaryActionButton),
+                    icon: Icon(
+                      destructive ? Icons.delete_outline : Icons.check,
+                      size: 17,
+                    ),
+                    label: Text(confirmLabel),
                   ),
-                  label: Text(confirmLabel),
-                ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(false);
+                    },
+                    style: AppStyles.primaryActionButton,
+                    child: Text(cancelLabel),
+                  ),
+                ] else ...[
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(false);
+                    },
+                    style: AppStyles.primaryActionButton,
+                    child: Text(cancelLabel),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(true);
+                    },
+                    style:
+                        confirmButtonStyle ??
+                        (destructive
+                            ? AppStyles.destructiveActionButton
+                            : AppStyles.primaryActionButton),
+                    icon: Icon(
+                      destructive ? Icons.delete_outline : Icons.check,
+                      size: 17,
+                    ),
+                    label: Text(confirmLabel),
+                  ),
+                ],
               ],
             ),
           ),

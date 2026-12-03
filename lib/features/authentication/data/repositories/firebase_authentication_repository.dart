@@ -40,6 +40,16 @@ class FirebaseAuthenticationRepository implements AuthenticationRepository {
   }
 
   @override
+  Future<void> sendPasswordResetEmail({required String email}) {
+    return _dataSource.sendPasswordResetEmail(email: email);
+  }
+
+  @override
+  Future<void> updateDisplayName({required String displayName}) {
+    return _dataSource.updateDisplayName(displayName: displayName);
+  }
+
+  @override
   Future<void> signOut() {
     return _dataSource.signOut();
   }

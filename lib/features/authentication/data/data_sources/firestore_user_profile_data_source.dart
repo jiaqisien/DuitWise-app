@@ -34,4 +34,29 @@ class FirestoreUserProfileDataSource {
   Stream<DocumentSnapshot<Map<String, dynamic>>> watchProfile(String uid) {
     return _users.doc(uid).snapshots();
   }
+
+  Future<void> updateDisplayName({
+    required String uid,
+    required String displayName,
+  }) async {
+    final trimmedDisplayName = displayName.trim();
+    final membershipSnapshot = await _firestore
+        .collectionGroup('members')
+        .where('userId', isEqualTo: uid)
+        .get();
+    final batch = _firestore.batch();
+
+    batch.update(_users.doc(uid), {
+      'displayName': trimmedDisplayName,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    for (final membershipDocument in membershipSnapshot.docs) {
+      batch.update(membershipDocument.reference, {
+        'displayNameSnapshot': trimmedDisplayName,
+      });
+    }
+
+    await batch.commit();
+  }
 }

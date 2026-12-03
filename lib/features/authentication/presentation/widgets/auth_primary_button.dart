@@ -21,41 +21,20 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: AppStyles.outlinedSurface(
-          color: AppColours.signInYellow,
-          radius: AppStyles.cardRadius,
-        ),
-        child: InkWell(
-          onTap: isLoading ? null : onPressed,
-          borderRadius: BorderRadius.circular(AppStyles.cardRadius),
-          hoverColor: AppColours.white.withValues(alpha: 0.18),
-          highlightColor: AppColours.ink.withValues(alpha: 0.08),
-          splashColor: AppColours.ink.withValues(alpha: 0.12),
-          child: SizedBox(
-            height: height,
-            child: Center(
-              child: isLoading
-                  ? SizedBox.square(
-                      dimension: progressSize,
-                      child: const CircularProgressIndicator(
-                        color: AppColours.ink,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : Text(
-                      label,
-                      style: const TextStyle(
-                        color: AppColours.ink,
-                        fontSize: 20,
-                        letterSpacing: 1,
-                      ),
-                    ),
-            ),
-          ),
-        ),
+    return SizedBox(
+      height: height,
+      child: FilledButton(
+        onPressed: isLoading ? null : onPressed,
+        style: AppStyles.primaryActionButton,
+        child: isLoading
+            ? SizedBox.square(
+                dimension: progressSize,
+                child: const CircularProgressIndicator(
+                  color: AppColours.ink,
+                  strokeWidth: 2,
+                ),
+              )
+            : Text(label),
       ),
     );
   }

@@ -6,7 +6,7 @@ class FirebaseAuthenticationDataSource {
   final FirebaseAuth _firebaseAuth;
 
   Stream<User?> watchAuthenticationState() {
-    return _firebaseAuth.authStateChanges();
+    return _firebaseAuth.userChanges();
   }
 
   Future<User> register({
@@ -25,16 +25,26 @@ class FirebaseAuthenticationDataSource {
       throw StateError('Firebase did not return the registered user.');
     }
 
-    await user.updateDisplayName(name.trim());
-    await user.reload();
+    try {
+      await user.updateDisplayName(name.trim());
+      await user.reload();
 
-    final updatedUser = _firebaseAuth.currentUser;
+      final updatedUser = _firebaseAuth.currentUser;
 
-    if (updatedUser == null) {
-      throw StateError('The registered user could not be loaded.');
+      if (updatedUser == null) {
+        throw StateError('The registered user could not be loaded.');
+      }
+
+      return updatedUser;
+    } catch (error, stackTrace) {
+      try {
+        await user.delete();
+      } catch (_) {
+        // Preserve the original registration error.
+      }
+
+      Error.throwWithStackTrace(error, stackTrace);
     }
-
-    return updatedUser;
   }
 
   Future<User> signIn({required String email, required String password}) async {
@@ -50,6 +60,21 @@ class FirebaseAuthenticationDataSource {
     }
 
     return user;
+  }
+
+  Future<void> sendPasswordResetEmail({required String email}) {
+    return _firebaseAuth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  Future<void> updateDisplayName({required String displayName}) async {
+    final user = _firebaseAuth.currentUser;
+
+    if (user == null) {
+      throw StateError('No authenticated user is available.');
+    }
+
+    await user.updateDisplayName(displayName.trim());
+    await user.reload();
   }
 
   Future<void> signOut() {

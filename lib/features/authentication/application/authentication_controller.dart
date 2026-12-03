@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'authentication_providers.dart';
 
 final authenticationControllerProvider =
@@ -33,6 +35,32 @@ class AuthenticationController extends AsyncNotifier<void> {
         name: name,
         email: email,
         password: password,
+      ),
+    );
+
+    return !state.hasError;
+  }
+
+  Future<bool> sendPasswordResetEmail({required String email}) async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(
+      () => ref.read(sendPasswordResetEmailProvider)(email: email),
+    );
+
+    return !state.hasError;
+  }
+
+  Future<bool> updateDisplayName({
+    required String uid,
+    required String displayName,
+  }) async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(
+      () => ref.read(updateDisplayNameProvider)(
+        uid: uid,
+        displayName: displayName,
       ),
     );
 

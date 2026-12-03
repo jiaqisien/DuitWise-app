@@ -31,6 +31,14 @@ class FirestoreUserProfileRepository implements UserProfileRepository {
     return _dataSource.watchProfile(uid).map(_mapSnapshot);
   }
 
+  @override
+  Future<void> updateDisplayName({
+    required String uid,
+    required String displayName,
+  }) {
+    return _dataSource.updateDisplayName(uid: uid, displayName: displayName);
+  }
+
   UserProfile? _mapSnapshot(DocumentSnapshot<Map<String, dynamic>> snapshot) {
     if (!snapshot.exists) {
       return null;

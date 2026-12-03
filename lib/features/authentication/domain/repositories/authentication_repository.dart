@@ -14,6 +14,10 @@ abstract interface class AuthenticationRepository {
     required String password,
   });
 
+  Future<void> sendPasswordResetEmail({required String email});
+
+  Future<void> updateDisplayName({required String displayName});
+
   Future<void> signOut();
 
   Future<void> deleteCurrentUser();
