@@ -165,6 +165,7 @@ export function validateGeminiReceiptResponse(
     transactionDate: toDateString(response.transactionDate),
     lineItems,
     subtotalMinor: toNonNegativeInteger(response.subtotalMinor),
+    discountMinor: toNonNegativeInteger(response.discountMinor),
     taxMinor: toNonNegativeInteger(response.taxMinor),
     serviceChargeMinor: toNonNegativeInteger(
       response.serviceChargeMinor,

@@ -266,7 +266,7 @@ class _GroupExpensesScreenState extends ConsumerState<GroupExpensesScreen> {
         : '$monthlyCount expense${monthlyCount == 1 ? '' : 's'}';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(17, 10, 17, 8),
+      padding: const EdgeInsets.fromLTRB(17, 10, 27, 8),
       child: Row(
         children: [
           Expanded(

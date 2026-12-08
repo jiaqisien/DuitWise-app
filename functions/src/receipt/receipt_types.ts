@@ -17,6 +17,7 @@ export interface ReceiptDraftResult {
   transactionDate: string | null;
   lineItems: ReceiptLineItemResult[];
   subtotalMinor: number;
+  discountMinor: number;
   taxMinor: number;
   serviceChargeMinor: number;
   totalMinor: number;
@@ -38,6 +39,7 @@ export interface GeminiReceiptResponse {
   transactionDate: unknown;
   lineItems: unknown;
   subtotalMinor: unknown;
+  discountMinor: unknown;
   taxMinor: unknown;
   serviceChargeMinor: unknown;
   totalMinor: unknown;

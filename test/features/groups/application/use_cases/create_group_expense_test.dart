@@ -268,6 +268,7 @@ GroupExpense _buildExpense({
     groupId: 'group-1',
     payerId: 'user-1',
     title: 'Dinner',
+    categoryId: 'expense_food',
     participantIds: const ['user-1', 'user-2'],
     splitMethod: splitMethod,
     subtotalMinor: 1000,

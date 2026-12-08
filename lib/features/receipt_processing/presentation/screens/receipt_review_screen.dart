@@ -37,6 +37,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _merchantController;
+  late final TextEditingController _discountController;
   late final TextEditingController _taxController;
   late final TextEditingController _serviceChargeController;
 
@@ -51,6 +52,9 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
     final draft = widget.draft;
 
     _merchantController = TextEditingController(text: draft.merchantName);
+    _discountController = TextEditingController(
+      text: _moneyInputValue(draft.discountMinor),
+    );
     _taxController = TextEditingController(
       text: _moneyInputValue(draft.taxMinor),
     );
@@ -72,6 +76,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
   @override
   void dispose() {
     _merchantController.dispose();
+    _discountController.dispose();
     _taxController.dispose();
     _serviceChargeController.dispose();
     super.dispose();
@@ -97,13 +102,20 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
     return MoneyInputParser.parseToMinorUnits(_taxController.text) ?? 0;
   }
 
+  int get _discountMinor {
+    return MoneyInputParser.parseToMinorUnits(_discountController.text) ?? 0;
+  }
+
   int get _serviceChargeMinor {
     return MoneyInputParser.parseToMinorUnits(_serviceChargeController.text) ??
         0;
   }
 
   int get _totalMinor {
-    return _subtotalMinor + _taxMinor + _serviceChargeMinor;
+    return _subtotalMinor -
+        _discountMinor +
+        _taxMinor +
+        _serviceChargeMinor;
   }
 
   String? _validateMerchant(String? value) {
@@ -190,6 +202,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
       transactionDate: _transactionDate,
       lineItems: List<ReceiptLineItem>.unmodifiable(_lineItems),
       subtotalMinor: _subtotalMinor,
+      discountMinor: _discountMinor,
       taxMinor: _taxMinor,
       serviceChargeMinor: _serviceChargeMinor,
       totalMinor: _totalMinor,
@@ -403,6 +416,27 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                   const SizedBox(height: 20),
                   AppFormFieldShadow(
                     child: TextFormField(
+                      controller: _discountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: _fieldTextStyle,
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Discount',
+                        prefixText: 'RM ',
+                      ),
+                      validator: _validateAdditionalAmount,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: TextFormField(
                       controller: _taxController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -452,23 +486,10 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                     const SizedBox(height: 20),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.auto_awesome_outlined,
-                            color: AppColours.chartAmber,
-                            size: 19,
-                          ),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'This information was extracted with AI. Please verify it before saving.',
-                              softWrap: true,
-                              style: _fieldTextStyle,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'This information was extracted with AI. Please verify it before saving.',
+                        softWrap: true,
+                        style: _fieldTextStyle,
                       ),
                     ),
                   ],

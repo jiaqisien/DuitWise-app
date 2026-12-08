@@ -9,6 +9,7 @@ class EqualGroupExpenseSplitCalculator {
     required String payerId,
     required List<String> participantIds,
     required int subtotalMinor,
+    int discountMinor = 0,
     required int taxMinor,
     required int serviceChargeMinor,
   }) {
@@ -32,12 +33,17 @@ class EqualGroupExpenseSplitCalculator {
       throw ArgumentError('The participant list contains duplicates.');
     }
 
-    if (subtotalMinor < 0 || taxMinor < 0 || serviceChargeMinor < 0) {
+    if (subtotalMinor < 0 ||
+        discountMinor < 0 ||
+        discountMinor > subtotalMinor ||
+        taxMinor < 0 ||
+        serviceChargeMinor < 0) {
       throw ArgumentError('Expense amounts cannot be negative.');
     }
 
     final participantCount = participantIds.length;
     final subtotalShares = _divideAmount(subtotalMinor, participantCount);
+    final discountShares = _divideAmount(discountMinor, participantCount);
     final taxShares = _divideAmount(taxMinor, participantCount);
     final serviceChargeShares = _divideAmount(
       serviceChargeMinor,
@@ -47,11 +53,15 @@ class EqualGroupExpenseSplitCalculator {
     return List.generate(participantCount, (index) {
       final userId = participantIds[index];
       final itemSubtotalMinor = subtotalShares[index];
+      final allocatedDiscountMinor = discountShares[index];
       final allocatedTaxMinor = taxShares[index];
       final allocatedServiceChargeMinor = serviceChargeShares[index];
 
       final shareMinor =
-          itemSubtotalMinor + allocatedTaxMinor + allocatedServiceChargeMinor;
+          itemSubtotalMinor -
+          allocatedDiscountMinor +
+          allocatedTaxMinor +
+          allocatedServiceChargeMinor;
 
       final isAlreadySettled = userId == payerId || shareMinor == 0;
       final settledMinor = isAlreadySettled ? shareMinor : 0;
@@ -61,6 +71,7 @@ class EqualGroupExpenseSplitCalculator {
         expenseId: expenseId,
         userId: userId,
         itemSubtotalMinor: itemSubtotalMinor,
+        discountMinor: allocatedDiscountMinor,
         taxMinor: allocatedTaxMinor,
         serviceChargeMinor: allocatedServiceChargeMinor,
         shareMinor: shareMinor,

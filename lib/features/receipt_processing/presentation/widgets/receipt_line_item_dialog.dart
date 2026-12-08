@@ -10,10 +10,7 @@ import '../../../personal_transactions/domain/entities/transaction_category.dart
 import '../../domain/entities/receipt_line_item.dart';
 
 class ReceiptLineItemDialog extends StatefulWidget {
-  const ReceiptLineItemDialog({
-    this.initialItem,
-    super.key,
-  });
+  const ReceiptLineItemDialog({this.initialItem, super.key});
 
   final ReceiptLineItem? initialItem;
 
@@ -44,25 +41,22 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
 
     final item = widget.initialItem;
 
-    _nameController = TextEditingController(
-      text: item?.name ?? '',
-    );
+    _nameController = TextEditingController(text: item?.name ?? '');
 
     _quantityController = TextEditingController(
       text: item?.quantity.toString() ?? '1',
     );
 
     _unitAmountController = TextEditingController(
-      text: item == null
-          ? ''
-          : (item.unitAmountMinor / 100).toStringAsFixed(2),
+      text: item == null ? '' : (item.unitAmountMinor / 100).toStringAsFixed(2),
     );
 
     final initialCategory = item?.categoryId ?? 'expense_other';
 
-    _categoryId = PredefinedTransactionCategories.expenses.any(
-      (category) => category.id == initialCategory,
-    )
+    _categoryId =
+        PredefinedTransactionCategories.expenses.any(
+          (category) => category.id == initialCategory,
+        )
         ? initialCategory
         : 'expense_other';
   }
@@ -94,9 +88,7 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
   }
 
   String? _validateUnitAmount(String? value) {
-    final amountMinor = MoneyInputParser.parseToMinorUnits(
-      value ?? '',
-    );
+    final amountMinor = MoneyInputParser.parseToMinorUnits(value ?? '');
 
     if (amountMinor == null || amountMinor < 0) {
       return 'Enter a valid unit amount.';
@@ -151,17 +143,11 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
     return Dialog(
       backgroundColor: AppColours.paleYellow,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(
-          color: AppColours.ink,
-          width: 1,
-        ),
+        side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 340,
-          maxHeight: 620,
-        ),
+        constraints: const BoxConstraints(maxWidth: 340, maxHeight: 620),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
           child: Form(
@@ -184,9 +170,7 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  isEditing
-                      ? 'Edit receipt item'
-                      : 'Add receipt item',
+                  isEditing ? 'Edit receipt item' : 'Add receipt item',
                   style: const TextStyle(
                     fontFamily: 'Farsan',
                     color: AppColours.ink,
@@ -285,16 +269,10 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
                   onPressed: _saveItem,
                   style: AppStyles.primaryActionButton,
                   icon: Icon(
-                    isEditing
-                        ? Icons.save_outlined
-                        : Icons.add,
+                    isEditing ? Icons.save_outlined : Icons.add,
                     size: 17,
                   ),
-                  label: Text(
-                    isEditing
-                        ? 'Update item'
-                        : 'Add item',
-                  ),
+                  label: Text(isEditing ? 'Update item' : 'Add item'),
                 ),
               ],
             ),

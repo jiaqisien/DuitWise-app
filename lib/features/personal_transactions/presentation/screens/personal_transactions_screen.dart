@@ -1,18 +1,19 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/gestures.dart';
 
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../app/router.dart';
+import '../../../../core/domain/value_objects/money.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../application/personal_transaction_providers.dart';
 import '../../domain/entities/personal_transaction.dart';
 import '../../domain/entities/personal_transaction_enums.dart';
 import '../../domain/entities/transaction_category.dart';
 import '../icons/transaction_category_icons.dart';
-import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 
 class PersonalTransactionsScreen extends ConsumerStatefulWidget {
   const PersonalTransactionsScreen({super.key});
@@ -72,6 +73,20 @@ class _PersonalTransactionsScreenState
     return '$day/$month/${date.year}';
   }
 
+  List<int> _availableYears(List<PersonalTransaction> transactions) {
+    final years = transactions
+        .map((transaction) => transaction.occurredAt.year)
+        .toSet();
+
+    years.add(DateTime.now().year);
+    years.add(_selectedYear);
+
+    final sortedYears = years.toList()
+      ..sort((first, second) => second.compareTo(first));
+
+    return sortedYears;
+  }
+
   bool _matchesSearch(PersonalTransaction transaction) {
     final query = _searchText.trim().toLowerCase();
 
@@ -109,6 +124,73 @@ class _PersonalTransactionsScreenState
     return filteredTransactions;
   }
 
+  List<PersonalTransaction> _transactionsForSelectedPeriod(
+    List<PersonalTransaction> transactions,
+  ) {
+    return transactions
+        .where((transaction) {
+          return transaction.occurredAt.month == _selectedMonth &&
+              transaction.occurredAt.year == _selectedYear;
+        })
+        .toList(growable: false);
+  }
+
+  int _monthlyTotal(List<PersonalTransaction> transactions) {
+    return transactions.fold<int>(
+      0,
+      (total, transaction) => total + transaction.amount.minorUnits,
+    );
+  }
+
+  String _formatMoney(int minorUnits) {
+    if (minorUnits < 0) {
+      return '-${Money(minorUnits: minorUnits.abs()).formatted}';
+    }
+
+    return Money(minorUnits: minorUnits).formatted;
+  }
+
+  Widget _buildMonthlySummary({
+    required int monthlyCount,
+    required int visibleCount,
+    required int totalMinor,
+  }) {
+    final hasSearch = _searchText.trim().isNotEmpty;
+
+    final countText = hasSearch
+        ? '$visibleCount of $monthlyCount transactions'
+        : '$monthlyCount transaction${monthlyCount == 1 ? '' : 's'}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(17, 10, 27, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              countText,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 17,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          ResponsiveAmountText(
+            amount: '${_formatMoney(totalMinor)} total',
+            maximumWidth: 135,
+            alignment: Alignment.centerRight,
+            style: const TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.mutedText,
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Map<DateTime, List<PersonalTransaction>> _groupTransactionsByDate(
     List<PersonalTransaction> transactions,
   ) {
@@ -131,6 +213,10 @@ class _PersonalTransactionsScreenState
   @override
   Widget build(BuildContext context) {
     final transactions = ref.watch(personalTransactionsProvider);
+    final availableYears = transactions.maybeWhen(
+      data: _availableYears,
+      orElse: () => <int>[_selectedYear],
+    );
 
     return AppPageScaffold(
       title: 'Personal Transactions',
@@ -146,6 +232,36 @@ class _PersonalTransactionsScreenState
               });
             },
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(17, 16, 17, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _TransactionSearchBar(
+                    controller: _searchController,
+                    onChanged: (value) {
+                      setState(() {
+                        _searchText = value;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 105,
+                  child: _YearSelector(
+                    selectedYear: _selectedYear,
+                    years: availableYears,
+                    onYearSelected: (year) {
+                      setState(() {
+                        _selectedYear = year;
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
           Expanded(
             child: transactions.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -155,25 +271,28 @@ class _PersonalTransactionsScreenState
                 },
               ),
               data: (items) {
-                final filteredTransactions = _filterTransactions(items);
+                final monthlyTransactions = _transactionsForSelectedPeriod(
+                  items,
+                );
+                final filteredTransactions = _filterTransactions(
+                  monthlyTransactions,
+                );
                 final groupedTransactions = _groupTransactionsByDate(
                   filteredTransactions,
                 );
 
                 return Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(17, 20, 17, 0),
-                      child: _TransactionSearchBar(
-                        controller: _searchController,
-                        onChanged: (value) {
-                          setState(() {
-                            _searchText = value;
-                          });
-                        },
-                      ),
+                    _buildMonthlySummary(
+                      monthlyCount: monthlyTransactions.length,
+                      visibleCount: filteredTransactions.length,
+                      totalMinor: _monthlyTotal(monthlyTransactions),
                     ),
-                    const SizedBox(height: 26),
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColours.progressTrack,
+                    ),
                     Expanded(
                       child: RefreshIndicator(
                         onRefresh: () async {
@@ -184,10 +303,16 @@ class _PersonalTransactionsScreenState
                             ? _EmptyTransactionView(
                                 hasSearchText: _searchText.trim().isNotEmpty,
                                 selectedMonth: _monthNames[_selectedMonth - 1],
+                                selectedYear: _selectedYear,
                               )
                             : ListView(
                                 physics: const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(17,0,17,16),
+                                padding: const EdgeInsets.fromLTRB(
+                                  17,
+                                  0,
+                                  17,
+                                  16,
+                                ),
                                 children: [
                                   for (final group
                                       in groupedTransactions.entries) ...[
@@ -238,7 +363,77 @@ class _PersonalTransactionsScreenState
   }
 }
 
-class _MonthBar extends StatelessWidget {
+class _YearSelector extends StatelessWidget {
+  const _YearSelector({
+    required this.selectedYear,
+    required this.years,
+    required this.onYearSelected,
+  });
+
+  final int selectedYear;
+  final List<int> years;
+  final ValueChanged<int> onYearSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColours.signInYellow,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
+        ],
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          value: selectedYear,
+          isExpanded: true,
+          borderRadius: BorderRadius.circular(16),
+          dropdownColor: AppColours.white,
+          icon: const Icon(
+            Icons.keyboard_arrow_down,
+            color: AppColours.ink,
+            size: 22,
+          ),
+          style: const TextStyle(
+            fontFamily: 'Farsan',
+            color: AppColours.ink,
+            fontSize: 18,
+            letterSpacing: 0.5,
+          ),
+          selectedItemBuilder: (context) {
+            return years.map((year) {
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Text(year.toString()),
+              );
+            }).toList();
+          },
+          items: years.map((year) {
+            return DropdownMenuItem<int>(
+              value: year,
+              child: Text(year.toString()),
+            );
+          }).toList(),
+          onChanged: (year) {
+            if (year != null) {
+              onYearSelected(year);
+            }
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthBar extends StatefulWidget {
   const _MonthBar({
     required this.selectedMonth,
     required this.monthNames,
@@ -250,6 +445,115 @@ class _MonthBar extends StatelessWidget {
   final ValueChanged<int> onMonthSelected;
 
   @override
+  State<_MonthBar> createState() => _MonthBarState();
+}
+
+class _MonthBarState extends State<_MonthBar> {
+  late final ScrollController _scrollController;
+  late final List<GlobalKey> _monthKeys;
+
+  bool _canScrollLeft = false;
+  bool _canScrollRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _scrollController = ScrollController();
+    _monthKeys = List.generate(
+      widget.monthNames.length,
+      (index) => GlobalKey(),
+    );
+
+    _scrollController.addListener(_updateArrowStates);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealSelectedMonth();
+      _updateArrowStates();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _MonthBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.selectedMonth != widget.selectedMonth) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _revealSelectedMonth();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_updateArrowStates);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _updateArrowStates() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+
+    final position = _scrollController.position;
+    final canScrollLeft = position.pixels > position.minScrollExtent + 1;
+    final canScrollRight = position.pixels < position.maxScrollExtent - 1;
+
+    if (canScrollLeft == _canScrollLeft && canScrollRight == _canScrollRight) {
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _canScrollLeft = canScrollLeft;
+      _canScrollRight = canScrollRight;
+    });
+  }
+
+  void _revealSelectedMonth() {
+    final selectedIndex = widget.selectedMonth - 1;
+
+    if (selectedIndex < 0 || selectedIndex >= _monthKeys.length) {
+      return;
+    }
+
+    final selectedContext = _monthKeys[selectedIndex].currentContext;
+
+    if (selectedContext == null) {
+      return;
+    }
+
+    Scrollable.ensureVisible(
+      selectedContext,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _scrollMonths(double distance) {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+
+    final position = _scrollController.position;
+    final targetOffset = (_scrollController.offset + distance).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+
+    _scrollController.animateTo(
+      targetOffset,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Container(
       height: 38,
@@ -257,45 +561,87 @@ class _MonthBar extends StatelessWidget {
         color: AppColours.background,
         border: Border(bottom: BorderSide(color: AppColours.ink, width: 1)),
       ),
-      child: ScrollConfiguration(
-        behavior: const _MonthScrollBehaviour(),
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          itemCount: monthNames.length,
-          itemBuilder: (context, index) {
-            final month = index + 1;
-            final isSelected = month == selectedMonth;
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: _canScrollLeft
+                ? () {
+                    _scrollMonths(-140);
+                  }
+                : null,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 38),
+            splashRadius: 18,
+            icon: const Icon(Icons.chevron_left, size: 23),
+            color: AppColours.ink,
+            disabledColor: AppColours.mutedText.withValues(alpha: 0.3),
+            tooltip: 'Earlier months',
+          ),
+          Expanded(
+            child: ScrollConfiguration(
+              behavior: const _MonthScrollBehaviour(),
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: List.generate(widget.monthNames.length, (index) {
+                    final month = index + 1;
+                    final isSelected = month == widget.selectedMonth;
 
-            return InkWell(
-              onTap: () => onMonthSelected(month),
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isSelected
-                          ? AppColours.signInYellow
-                          : Colors.transparent,
-                      width: 3,
-                    ),
-                  ),
-                ),
-                child: Text(
-                  monthNames[index],
-                  style: TextStyle(
-                    color: AppColours.ink,
-                    fontSize: 20,
-                    letterSpacing: 0.5,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  ),
+                    return InkWell(
+                      key: _monthKeys[index],
+                      onTap: () {
+                        widget.onMonthSelected(month);
+                      },
+                      child: Container(
+                        height: 38,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: isSelected
+                                  ? AppColours.signInYellow
+                                  : Colors.transparent,
+                              width: 3,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          widget.monthNames[index],
+                          style: TextStyle(
+                            color: AppColours.ink,
+                            fontSize: 20,
+                            letterSpacing: 0.5,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          ),
+          IconButton(
+            onPressed: _canScrollRight
+                ? () {
+                    _scrollMonths(140);
+                  }
+                : null,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 38),
+            splashRadius: 18,
+            icon: const Icon(Icons.chevron_right, size: 23),
+            color: AppColours.ink,
+            disabledColor: AppColours.mutedText.withValues(alpha: 0.3),
+            tooltip: 'Later months',
+          ),
+        ],
       ),
     );
   }
@@ -326,9 +672,17 @@ class _TransactionSearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 36,
-      decoration: AppStyles.outlinedSurface(
+      decoration: BoxDecoration(
         color: AppColours.white,
-        radius: 19,
+        border: Border.all(color: AppColours.ink, width: 1),
+        borderRadius: BorderRadius.circular(19),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18000000),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+          ),
+        ],
       ),
       child: TextField(
         controller: controller,
@@ -348,7 +702,7 @@ class _TransactionSearchBar extends StatelessWidget {
           suffixIcon: Icon(Icons.search, color: AppColours.ink, size: 20),
           filled: false,
           isDense: true,
-          contentPadding: EdgeInsets.fromLTRB(16, 12, 8, 8),
+          contentPadding: EdgeInsets.fromLTRB(16, 15, 8, 6),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
@@ -365,14 +719,17 @@ class _DateHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: AppColours.ink,
-          fontSize: 20,
-          letterSpacing: 0.5,
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: AppColours.ink,
+            fontSize: 20,
+            letterSpacing: 0.5,
+          ),
         ),
       ),
     );
@@ -559,10 +916,12 @@ class _EmptyTransactionView extends StatelessWidget {
   const _EmptyTransactionView({
     required this.hasSearchText,
     required this.selectedMonth,
+    required this.selectedYear,
   });
 
   final bool hasSearchText;
   final String selectedMonth;
+  final int selectedYear;
 
   @override
   Widget build(BuildContext context) {
@@ -580,7 +939,7 @@ class _EmptyTransactionView extends StatelessWidget {
         Text(
           hasSearchText
               ? 'No matching transactions'
-              : 'No transactions in $selectedMonth',
+              : 'No transactions in $selectedMonth $selectedYear',
           textAlign: TextAlign.center,
           softWrap: true,
           style: const TextStyle(

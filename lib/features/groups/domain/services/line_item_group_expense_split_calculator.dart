@@ -11,6 +11,7 @@ class LineItemGroupExpenseSplitCalculator {
     required List<String> participantIds,
     required List<GroupExpenseItem> items,
     required int subtotalMinor,
+    int discountMinor = 0,
     required int taxMinor,
     required int serviceChargeMinor,
   }) {
@@ -38,7 +39,11 @@ class LineItemGroupExpenseSplitCalculator {
       throw ArgumentError('Line-item splitting requires item details.');
     }
 
-    if (subtotalMinor <= 0 || taxMinor < 0 || serviceChargeMinor < 0) {
+    if (subtotalMinor <= 0 ||
+        discountMinor < 0 ||
+        discountMinor > subtotalMinor ||
+        taxMinor < 0 ||
+        serviceChargeMinor < 0) {
       throw ArgumentError('The expense amounts are invalid.');
     }
 
@@ -121,6 +126,12 @@ class LineItemGroupExpenseSplitCalculator {
       totalWeight: subtotalMinor,
     );
 
+    final discountShares = _allocateProportionally(
+      amountMinor: discountMinor,
+      weights: subtotalShares,
+      totalWeight: subtotalMinor,
+    );
+
     final serviceChargeShares = _allocateProportionally(
       amountMinor: serviceChargeMinor,
       weights: subtotalShares,
@@ -130,11 +141,15 @@ class LineItemGroupExpenseSplitCalculator {
     return List.generate(participantIds.length, (index) {
       final participantId = participantIds[index];
       final participantSubtotal = subtotalShares[index];
+      final participantDiscount = discountShares[index];
       final participantTax = taxShares[index];
       final participantServiceCharge = serviceChargeShares[index];
 
       final shareMinor =
-          participantSubtotal + participantTax + participantServiceCharge;
+          participantSubtotal -
+          participantDiscount +
+          participantTax +
+          participantServiceCharge;
 
       final isSettled = participantId == payerId;
 
@@ -142,6 +157,7 @@ class LineItemGroupExpenseSplitCalculator {
         expenseId: expenseId,
         userId: participantId,
         itemSubtotalMinor: participantSubtotal,
+        discountMinor: participantDiscount,
         taxMinor: participantTax,
         serviceChargeMinor: participantServiceCharge,
         shareMinor: shareMinor,

@@ -75,150 +75,153 @@ class GroupsScreen extends ConsumerWidget {
       orElse: () => 0,
     );
     return ColoredBox(
-      color: AppColours.background,
+      color: AppColours.paleYellow,
       child: SafeArea(
-        child: Column(
-          children: [
-            const AppBrandHeader(),
-            AppSectionHeader(title: 'Groups', onBack: onBack),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColours.ink,
-                backgroundColor: AppColours.signInYellow,
-                onRefresh: () async {
-                  ref.invalidate(userGroupsProvider);
-                  await ref.read(userGroupsProvider.future);
-                },
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 70),
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(19),
-                              boxShadow: const [AppStyles.gentleShadow],
-                            ),
-                            child: FilledButton.icon(
-                              style: AppStyles.primaryActionButton.copyWith(
-                                elevation: const WidgetStatePropertyAll(0),
+        child: ColoredBox(
+          color: AppColours.background,
+          child: Column(
+            children: [
+              const AppBrandHeader(),
+              AppSectionHeader(title: 'Groups', onBack: onBack),
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColours.ink,
+                  backgroundColor: AppColours.signInYellow,
+                  onRefresh: () async {
+                    ref.invalidate(userGroupsProvider);
+                    await ref.read(userGroupsProvider.future);
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 70),
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(19),
+                                boxShadow: const [AppStyles.gentleShadow],
                               ),
-                              onPressed: () {
-                                _showCreateGroupDialog(context, ref);
-                              },
-                              icon: const Icon(
-                                Icons.group_add_outlined,
-                                size: 19,
-                              ),
-                              label: const Text('Create group'),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(19),
-                              boxShadow: const [AppStyles.gentleShadow],
-                            ),
-                            child: OutlinedButton.icon(
-                              style: AppStyles.neutralActionButton,
-                              onPressed: () {
-                                _showJoinGroupDialog(context, ref);
-                              },
-                              icon: const Icon(Icons.link_rounded, size: 19),
-                              label: const Text('Join group'),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Your groups',
-                          style: TextStyle(
-                            fontFamily: 'Farsan',
-                            color: AppColours.ink,
-                            fontSize: 24,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                        Text(
-                          '$groupCount ${groupCount == 1 ? 'group' : 'groups'}',
-                          style: const TextStyle(
-                            fontFamily: 'Farsan',
-                            color: AppColours.mutedText,
-                            fontSize: 18,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 280),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      child: groupsValue.when(
-                        loading: () => const _LoadingGroups(),
-                        error: (error, stackTrace) {
-                          debugPrint('Group loading error: $error');
-                          debugPrintStack(
-                            label: 'Group loading stack trace',
-                            stackTrace: stackTrace,
-                          );
-
-                          return _GroupError(
-                            onRetry: () {
-                              ref.invalidate(userGroupsProvider);
-                            },
-                          );
-                        },
-                        data: (groups) {
-                          if (groups.isEmpty) {
-                            return const _EmptyGroups();
-                          }
-
-                          return GridView.builder(
-                            key: ValueKey(
-                              groups.map((group) => group.id).join(),
-                            ),
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: groups.length,
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 16,
-                                  mainAxisExtent: 160,
+                              child: FilledButton.icon(
+                                style: AppStyles.primaryActionButton.copyWith(
+                                  elevation: const WidgetStatePropertyAll(0),
                                 ),
-                            itemBuilder: (context, index) {
-                              return _AnimatedGroupCard(
-                                index: index,
-                                group: groups[index],
                                 onPressed: () {
-                                  context.push(
-                                    AppRoutes.groupDetails,
-                                    extra: groups[index],
-                                  );
+                                  _showCreateGroupDialog(context, ref);
                                 },
-                              );
-                            },
-                          );
-                        },
+                                icon: const Icon(
+                                  Icons.group_add_outlined,
+                                  size: 19,
+                                ),
+                                label: const Text('Create group'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(19),
+                                boxShadow: const [AppStyles.gentleShadow],
+                              ),
+                              child: OutlinedButton.icon(
+                                style: AppStyles.neutralActionButton,
+                                onPressed: () {
+                                  _showJoinGroupDialog(context, ref);
+                                },
+                                icon: const Icon(Icons.link_rounded, size: 19),
+                                label: const Text('Join group'),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 30),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Your groups',
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 24,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          Text(
+                            '$groupCount ${groupCount == 1 ? 'group' : 'groups'}',
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.mutedText,
+                              fontSize: 18,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 280),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        child: groupsValue.when(
+                          loading: () => const _LoadingGroups(),
+                          error: (error, stackTrace) {
+                            debugPrint('Group loading error: $error');
+                            debugPrintStack(
+                              label: 'Group loading stack trace',
+                              stackTrace: stackTrace,
+                            );
+
+                            return _GroupError(
+                              onRetry: () {
+                                ref.invalidate(userGroupsProvider);
+                              },
+                            );
+                          },
+                          data: (groups) {
+                            if (groups.isEmpty) {
+                              return const _EmptyGroups();
+                            }
+
+                            return GridView.builder(
+                              key: ValueKey(
+                                groups.map((group) => group.id).join(),
+                              ),
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: groups.length,
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 16,
+                                    mainAxisExtent: 160,
+                                  ),
+                              itemBuilder: (context, index) {
+                                return _AnimatedGroupCard(
+                                  index: index,
+                                  group: groups[index],
+                                  onPressed: () {
+                                    context.push(
+                                      AppRoutes.groupDetails,
+                                      extra: groups[index],
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ class GroupExpenseAllocation {
     required this.expenseId,
     required this.userId,
     required this.itemSubtotalMinor,
+    this.discountMinor = 0,
     required this.taxMinor,
     required this.serviceChargeMinor,
     required this.shareMinor,
@@ -15,17 +16,26 @@ class GroupExpenseAllocation {
   }) : assert(expenseId != ''),
        assert(userId != ''),
        assert(itemSubtotalMinor >= 0),
+       assert(discountMinor >= 0),
+       assert(discountMinor <= itemSubtotalMinor),
        assert(taxMinor >= 0),
        assert(serviceChargeMinor >= 0),
        assert(shareMinor >= 0),
        assert(settledMinor >= 0),
        assert(outstandingMinor >= 0),
-       assert(shareMinor == itemSubtotalMinor + taxMinor + serviceChargeMinor),
+       assert(
+         shareMinor ==
+             itemSubtotalMinor -
+                 discountMinor +
+                 taxMinor +
+                 serviceChargeMinor,
+       ),
        assert(settledMinor + outstandingMinor == shareMinor);
 
   final String expenseId;
   final String userId;
   final int itemSubtotalMinor;
+  final int discountMinor;
   final int taxMinor;
   final int serviceChargeMinor;
   final int shareMinor;

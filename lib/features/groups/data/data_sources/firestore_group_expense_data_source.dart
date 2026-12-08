@@ -44,7 +44,7 @@ class FirestoreGroupExpenseDataSource {
       'amountMinor': amountMinor,
       'currency': expense.currency,
       'occurredAt': Timestamp.fromDate(occurredAt ?? expense.occurredAt),
-      'categoryId': 'expense_other',
+      'categoryId': expense.categoryId,
       'paymentMethod': paymentMethod ?? expense.paymentMethod.name,
       'note': 'Group expense: ${expense.title}',
       'receiptDetails': null,

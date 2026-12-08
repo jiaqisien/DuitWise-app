@@ -39,6 +39,7 @@ void main() {
         participantIds: const ['member-1', 'member-2'],
         items: items,
         subtotalMinor: 10000,
+        discountMinor: 1000,
         taxMinor: 1000,
         serviceChargeMinor: 500,
       );
@@ -48,21 +49,23 @@ void main() {
       final firstAllocation = allocations[0];
       expect(firstAllocation.userId, 'member-1');
       expect(firstAllocation.itemSubtotalMinor, 8000);
+      expect(firstAllocation.discountMinor, 800);
       expect(firstAllocation.taxMinor, 800);
       expect(firstAllocation.serviceChargeMinor, 400);
-      expect(firstAllocation.shareMinor, 9200);
-      expect(firstAllocation.settledMinor, 9200);
+      expect(firstAllocation.shareMinor, 8400);
+      expect(firstAllocation.settledMinor, 8400);
       expect(firstAllocation.outstandingMinor, 0);
       expect(firstAllocation.status, GroupAllocationStatus.settled);
 
       final secondAllocation = allocations[1];
       expect(secondAllocation.userId, 'member-2');
       expect(secondAllocation.itemSubtotalMinor, 2000);
+      expect(secondAllocation.discountMinor, 200);
       expect(secondAllocation.taxMinor, 200);
       expect(secondAllocation.serviceChargeMinor, 100);
-      expect(secondAllocation.shareMinor, 2300);
+      expect(secondAllocation.shareMinor, 2100);
       expect(secondAllocation.settledMinor, 0);
-      expect(secondAllocation.outstandingMinor, 2300);
+      expect(secondAllocation.outstandingMinor, 2100);
       expect(secondAllocation.status, GroupAllocationStatus.unpaid);
 
       expect(
@@ -70,7 +73,7 @@ void main() {
           0,
           (total, allocation) => total + allocation.shareMinor,
         ),
-        11500,
+        10500,
       );
     });
 

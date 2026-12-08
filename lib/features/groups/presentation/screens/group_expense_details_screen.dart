@@ -298,6 +298,7 @@ class GroupExpenseDetailsScreen extends ConsumerWidget {
                             )
                             .toList(growable: false),
                         subtotalMinor: expense.subtotalMinor,
+                        discountMinor: expense.discountMinor,
                         taxMinor: expense.taxMinor,
                         serviceChargeMinor: expense.serviceChargeMinor,
                       ),
@@ -544,6 +545,16 @@ class _ExpenseInformationCard extends StatelessWidget {
             icon: Icons.groups_outlined,
             label: 'Group',
             value: groupName,
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColours.progressTrack,
+          ),
+          AppDetailRow(
+            icon: Icons.category_outlined,
+            label: 'Category',
+            value: PredefinedTransactionCategories.nameFor(expense.categoryId),
           ),
           const Divider(
             height: 1,

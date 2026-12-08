@@ -13,6 +13,7 @@ import '../../personal_transactions/domain/entities/personal_transaction_enums.d
 import 'group_expense_providers.dart';
 import 'group_providers.dart';
 import '../domain/entities/group_expense_settlement.dart';
+import '../../personal_transactions/domain/entities/transaction_category.dart';
 
 final groupExpenseControllerProvider =
     AsyncNotifierProvider<GroupExpenseController, void>(
@@ -26,12 +27,14 @@ class GroupExpenseController extends AsyncNotifier<void> {
   Future<bool> createExpense({
     required String groupId,
     required String title,
+    required String categoryId,
     required String payerId,
     required List<String> participantIds,
     GroupExpenseSplitMethod splitMethod = GroupExpenseSplitMethod.equal,
     Map<String, int> unequalSubtotalShares = const {},
     Map<int, List<String>> lineItemParticipantIds = const {},
     required int subtotalMinor,
+    int discountMinor = 0,
     required int taxMinor,
     required int serviceChargeMinor,
     required String currency,
@@ -60,6 +63,13 @@ class GroupExpenseController extends AsyncNotifier<void> {
         throw ArgumentError('The expense title is required.');
       }
 
+      if (!PredefinedTransactionCategories.isValid(
+        categoryId: categoryId,
+        type: PersonalTransactionType.expense,
+      )) {
+        throw ArgumentError('Select a valid expense category.');
+      }
+
       if (payerId.isEmpty) {
         throw ArgumentError('The payer is required.');
       }
@@ -78,11 +88,16 @@ class GroupExpenseController extends AsyncNotifier<void> {
         throw ArgumentError('The expense amount must be greater than zero.');
       }
 
+      if (discountMinor < 0 || discountMinor > subtotalMinor) {
+        throw ArgumentError('The discount must be between zero and subtotal.');
+      }
+
       if (taxMinor < 0 || serviceChargeMinor < 0) {
         throw ArgumentError('Tax and service charge cannot be negative.');
       }
 
-      final totalMinor = subtotalMinor + taxMinor + serviceChargeMinor;
+      final totalMinor =
+          subtotalMinor - discountMinor + taxMinor + serviceChargeMinor;
 
       if (totalMinor > MoneyLimits.maximumMinorUnits) {
         throw ArgumentError('The expense amount is too large.');
@@ -160,6 +175,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
                 payerId: payerId,
                 participantIds: uniqueParticipantIds,
                 subtotalMinor: subtotalMinor,
+                discountMinor: discountMinor,
                 taxMinor: taxMinor,
                 serviceChargeMinor: serviceChargeMinor,
               ),
@@ -172,6 +188,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
                 participantIds: uniqueParticipantIds,
                 subtotalSharesByParticipant: unequalSubtotalShares,
                 subtotalMinor: subtotalMinor,
+                discountMinor: discountMinor,
                 taxMinor: taxMinor,
                 serviceChargeMinor: serviceChargeMinor,
               ),
@@ -184,6 +201,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
                 participantIds: uniqueParticipantIds,
                 items: items,
                 subtotalMinor: subtotalMinor,
+                discountMinor: discountMinor,
                 taxMinor: taxMinor,
                 serviceChargeMinor: serviceChargeMinor,
               ),
@@ -200,9 +218,11 @@ class GroupExpenseController extends AsyncNotifier<void> {
         groupId: groupId,
         payerId: payerId,
         title: trimmedTitle,
+        categoryId: categoryId,
         participantIds: uniqueParticipantIds,
         splitMethod: splitMethod,
         subtotalMinor: subtotalMinor,
+        discountMinor: discountMinor,
         taxMinor: taxMinor,
         serviceChargeMinor: serviceChargeMinor,
         totalMinor: totalMinor,
@@ -235,11 +255,13 @@ class GroupExpenseController extends AsyncNotifier<void> {
   Future<bool> updateExpense({
     required GroupExpense existingExpense,
     required String title,
+    required String categoryId,
     required List<String> participantIds,
     required GroupExpenseSplitMethod splitMethod,
     Map<String, int> unequalSubtotalShares = const {},
     Map<int, List<String>> lineItemParticipantIds = const {},
     required int subtotalMinor,
+    int discountMinor = 0,
     required int taxMinor,
     required int serviceChargeMinor,
     required PaymentMethod paymentMethod,
@@ -272,6 +294,13 @@ class GroupExpenseController extends AsyncNotifier<void> {
         throw ArgumentError('The expense title is required.');
       }
 
+      if (!PredefinedTransactionCategories.isValid(
+        categoryId: categoryId,
+        type: PersonalTransactionType.expense,
+      )) {
+        throw ArgumentError('Select a valid expense category.');
+      }
+
       if (participantIds.isEmpty) {
         throw ArgumentError('Select at least one participant.');
       }
@@ -286,11 +315,16 @@ class GroupExpenseController extends AsyncNotifier<void> {
         throw ArgumentError('The expense amount must be greater than zero.');
       }
 
+      if (discountMinor < 0 || discountMinor > subtotalMinor) {
+        throw ArgumentError('The discount must be between zero and subtotal.');
+      }
+
       if (taxMinor < 0 || serviceChargeMinor < 0) {
         throw ArgumentError('Tax and service charge cannot be negative.');
       }
 
-      final totalMinor = subtotalMinor + taxMinor + serviceChargeMinor;
+      final totalMinor =
+          subtotalMinor - discountMinor + taxMinor + serviceChargeMinor;
 
       if (totalMinor > MoneyLimits.maximumMinorUnits) {
         throw ArgumentError('The expense amount is too large.');
@@ -365,6 +399,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
                 payerId: existingExpense.payerId,
                 participantIds: uniqueParticipantIds,
                 subtotalMinor: subtotalMinor,
+                discountMinor: discountMinor,
                 taxMinor: taxMinor,
                 serviceChargeMinor: serviceChargeMinor,
               ),
@@ -377,6 +412,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
                 participantIds: uniqueParticipantIds,
                 subtotalSharesByParticipant: unequalSubtotalShares,
                 subtotalMinor: subtotalMinor,
+                discountMinor: discountMinor,
                 taxMinor: taxMinor,
                 serviceChargeMinor: serviceChargeMinor,
               ),
@@ -389,6 +425,7 @@ class GroupExpenseController extends AsyncNotifier<void> {
                 participantIds: uniqueParticipantIds,
                 items: items,
                 subtotalMinor: subtotalMinor,
+                discountMinor: discountMinor,
                 taxMinor: taxMinor,
                 serviceChargeMinor: serviceChargeMinor,
               ),
@@ -401,9 +438,11 @@ class GroupExpenseController extends AsyncNotifier<void> {
         groupId: existingExpense.groupId,
         payerId: existingExpense.payerId,
         title: trimmedTitle,
+        categoryId: categoryId,
         participantIds: uniqueParticipantIds,
         splitMethod: splitMethod,
         subtotalMinor: subtotalMinor,
+        discountMinor: discountMinor,
         taxMinor: taxMinor,
         serviceChargeMinor: serviceChargeMinor,
         totalMinor: totalMinor,

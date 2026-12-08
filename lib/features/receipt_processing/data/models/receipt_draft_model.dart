@@ -71,6 +71,7 @@ class ReceiptDraftModel {
     required this.transactionDate,
     required this.lineItems,
     required this.subtotalMinor,
+    required this.discountMinor,
     required this.taxMinor,
     required this.serviceChargeMinor,
     required this.totalMinor,
@@ -83,6 +84,7 @@ class ReceiptDraftModel {
   final DateTime? transactionDate;
   final List<ReceiptLineItemModel> lineItems;
   final int subtotalMinor;
+  final int discountMinor;
   final int taxMinor;
   final int serviceChargeMinor;
   final int totalMinor;
@@ -103,6 +105,7 @@ class ReceiptDraftModel {
     final rawTransactionDate = data['transactionDate'];
     final rawLineItems = data['lineItems'];
     final subtotalMinor = data['subtotalMinor'];
+    final discountMinor = data['discountMinor'];
     final taxMinor = data['taxMinor'];
     final serviceChargeMinor = data['serviceChargeMinor'];
     final totalMinor = data['totalMinor'];
@@ -113,6 +116,7 @@ class ReceiptDraftModel {
     if (merchantName is! String ||
         rawLineItems is! List ||
         subtotalMinor is! int ||
+        discountMinor is! int ||
         taxMinor is! int ||
         serviceChargeMinor is! int ||
         totalMinor is! int ||
@@ -143,6 +147,7 @@ class ReceiptDraftModel {
       transactionDate: transactionDate,
       lineItems: lineItems,
       subtotalMinor: subtotalMinor,
+      discountMinor: discountMinor,
       taxMinor: taxMinor,
       serviceChargeMinor: serviceChargeMinor,
       totalMinor: totalMinor,
@@ -160,6 +165,7 @@ class ReceiptDraftModel {
           .map((item) => item.toDomain())
           .toList(growable: false),
       subtotalMinor: subtotalMinor,
+      discountMinor: discountMinor,
       taxMinor: taxMinor,
       serviceChargeMinor: serviceChargeMinor,
       totalMinor: totalMinor,

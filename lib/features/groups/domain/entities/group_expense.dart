@@ -7,9 +7,11 @@ class GroupExpense {
     required this.groupId,
     required this.payerId,
     required this.title,
+    required this.categoryId,
     required List<String> participantIds,
     required this.splitMethod,
     required this.subtotalMinor,
+    this.discountMinor = 0,
     required this.taxMinor,
     required this.serviceChargeMinor,
     required this.totalMinor,
@@ -26,13 +28,19 @@ class GroupExpense {
        assert(groupId.isNotEmpty),
        assert(payerId.isNotEmpty),
        assert(title.trim().isNotEmpty),
+       assert(categoryId.isNotEmpty),
        assert(participantIds.isNotEmpty),
        assert(participantIds.contains(payerId) || payerId.isNotEmpty),
        assert(subtotalMinor >= 0),
+       assert(discountMinor >= 0),
+       assert(discountMinor <= subtotalMinor),
        assert(taxMinor >= 0),
        assert(serviceChargeMinor >= 0),
        assert(totalMinor > 0),
-       assert(totalMinor == subtotalMinor + taxMinor + serviceChargeMinor),
+       assert(
+         totalMinor ==
+             subtotalMinor - discountMinor + taxMinor + serviceChargeMinor,
+       ),
        assert(currency.isNotEmpty),
        assert(createdBy.isNotEmpty);
 
@@ -40,9 +48,11 @@ class GroupExpense {
   final String groupId;
   final String payerId;
   final String title;
+  final String categoryId;
   final List<String> participantIds;
   final GroupExpenseSplitMethod splitMethod;
   final int subtotalMinor;
+  final int discountMinor;
   final int taxMinor;
   final int serviceChargeMinor;
   final int totalMinor;

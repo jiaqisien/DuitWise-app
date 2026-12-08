@@ -24,6 +24,7 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 30
         && request.resource.data.baseCurrency == 'MYR'
         && request.resource.data.timezone == 'Asia/Kuala_Lumpur'
         && request.resource.data.createdAt == request.time
@@ -92,6 +93,7 @@ service cloud.firestore {
         && details.keys().hasOnly([
           'merchantName',
           'subtotalMinor',
+          'discountMinor',
           'taxMinor',
           'serviceChargeMinor',
           'items'
@@ -99,6 +101,7 @@ service cloud.firestore {
         && details.keys().hasAll([
           'merchantName',
           'subtotalMinor',
+          'discountMinor',
           'taxMinor',
           'serviceChargeMinor',
           'items'
@@ -108,6 +111,9 @@ service cloud.firestore {
         && details.merchantName.size() <= 100
         && details.subtotalMinor is int
         && details.subtotalMinor >= 0
+        && details.discountMinor is int
+        && details.discountMinor >= 0
+        && details.discountMinor <= details.subtotalMinor
         && details.taxMinor is int
         && details.taxMinor >= 0
         && details.serviceChargeMinor is int
@@ -117,6 +123,7 @@ service cloud.firestore {
         && details.items.size() <= 100
         && request.resource.data.amountMinor
           == details.subtotalMinor
+            - details.discountMinor
             + details.taxMinor
             + details.serviceChargeMinor;
     }
@@ -215,7 +222,11 @@ service cloud.firestore {
 
       return request.resource.data.source == 'groupExpense'
         && request.resource.data.type == 'expense'
-        && request.resource.data.categoryId == 'expense_other'
+        && request.resource.data.categoryId == (
+          'categoryId' in expense.data
+            ? expense.data.categoryId
+            : 'expense_other'
+        )
         && groupId is string
         && groupId.size() > 0
         && expenseId is string
@@ -252,7 +263,11 @@ service cloud.firestore {
 
       return request.resource.data.source == 'settlement'
         && request.resource.data.type == 'expense'
-        && request.resource.data.categoryId == 'expense_other'
+        && request.resource.data.categoryId == (
+          'categoryId' in expense.data
+            ? expense.data.categoryId
+            : 'expense_other'
+        )
         && groupId is string
         && groupId.size() > 0
         && expenseId is string
@@ -316,6 +331,7 @@ service cloud.firestore {
         && allocation.data.shareMinor > 0
         && request.resource.data.amountMinor == allocation.data.shareMinor
         && request.resource.data.currency == expense.data.currency
+        && request.resource.data.categoryId == expense.data.categoryId
         && request.resource.data.occurredAt == expense.data.occurredAt
         && request.resource.data.paymentMethod == expense.data.paymentMethod
         && request.resource.data.aiAssisted == expense.data.aiAssisted;
@@ -616,7 +632,7 @@ service cloud.firestore {
         && request.resource.data.userId == userId
         && request.resource.data.displayNameSnapshot is string
         && request.resource.data.displayNameSnapshot.size() > 0
-        && request.resource.data.displayNameSnapshot.size() <= 100
+        && request.resource.data.displayNameSnapshot.size() <= 30
         && request.resource.data.role in ['owner', 'member']
         && request.resource.data.status in ['pending', 'active', 'removed']
         && request.resource.data.joinedAt == request.time;
@@ -687,9 +703,11 @@ service cloud.firestore {
           'groupId',
           'payerId',
           'title',
+          'categoryId',
           'participantIds',
           'splitMethod',
           'subtotalMinor',
+          'discountMinor',
           'taxMinor',
           'serviceChargeMinor',
           'totalMinor',
@@ -711,6 +729,7 @@ service cloud.firestore {
           'participantIds',
           'splitMethod',
           'subtotalMinor',
+          'discountMinor',
           'taxMinor',
           'serviceChargeMinor',
           'totalMinor',
@@ -731,6 +750,13 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 100
+        && (
+          !('categoryId' in request.resource.data)
+          || isValidTransactionCategory(
+            'expense',
+            request.resource.data.categoryId
+          )
+        )
         && request.resource.data.participantIds is list
         && request.resource.data.participantIds.size() > 0
         && request.resource.data.participantIds.size() <= 25
@@ -741,6 +767,10 @@ service cloud.firestore {
         ]
         && request.resource.data.subtotalMinor is int
         && request.resource.data.subtotalMinor > 0
+        && request.resource.data.discountMinor is int
+        && request.resource.data.discountMinor >= 0
+        && request.resource.data.discountMinor
+          <= request.resource.data.subtotalMinor
         && request.resource.data.taxMinor is int
         && request.resource.data.taxMinor >= 0
         && request.resource.data.serviceChargeMinor is int
@@ -748,6 +778,7 @@ service cloud.firestore {
         && request.resource.data.totalMinor is int
         && request.resource.data.totalMinor
           == request.resource.data.subtotalMinor
+            - request.resource.data.discountMinor
             + request.resource.data.taxMinor
             + request.resource.data.serviceChargeMinor
         && request.resource.data.currency == 'MYR'
@@ -828,6 +859,7 @@ service cloud.firestore {
           'expenseId',
           'userId',
           'itemSubtotalMinor',
+          'discountMinor',
           'taxMinor',
           'serviceChargeMinor',
           'shareMinor',
@@ -840,6 +872,7 @@ service cloud.firestore {
           'expenseId',
           'userId',
           'itemSubtotalMinor',
+          'discountMinor',
           'taxMinor',
           'serviceChargeMinor',
           'shareMinor',
@@ -852,6 +885,10 @@ service cloud.firestore {
         && request.resource.data.userId == userId
         && request.resource.data.itemSubtotalMinor is int
         && request.resource.data.itemSubtotalMinor >= 0
+        && request.resource.data.discountMinor is int
+        && request.resource.data.discountMinor >= 0
+        && request.resource.data.discountMinor
+          <= request.resource.data.itemSubtotalMinor
         && request.resource.data.taxMinor is int
         && request.resource.data.taxMinor >= 0
         && request.resource.data.serviceChargeMinor is int
@@ -859,6 +896,7 @@ service cloud.firestore {
         && request.resource.data.shareMinor is int
         && request.resource.data.shareMinor
           == request.resource.data.itemSubtotalMinor
+            - request.resource.data.discountMinor
             + request.resource.data.taxMinor
             + request.resource.data.serviceChargeMinor
         && request.resource.data.settledMinor is int
@@ -969,6 +1007,7 @@ service cloud.firestore {
         ])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 30
         && request.resource.data.baseCurrency == 'MYR'
         && request.resource.data.timezone == 'Asia/Kuala_Lumpur'
         && request.resource.data.updatedAt == request.time;
@@ -1039,6 +1078,7 @@ service cloud.firestore {
                 .hasOnly([
                   'amountMinor',
                   'occurredAt',
+                  'categoryId',
                   'paymentMethod',
                   'note',
                   'aiAssisted',
@@ -1166,7 +1206,16 @@ service cloud.firestore {
           && hasValidGroupMemberFields(groupId, userId)
           && isGroupOwnerAfterWrite(groupId);
 
-        allow update, delete: if false;
+        allow update: if isSignedIn()
+          && userId == request.auth.uid
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['displayNameSnapshot'])
+          && request.resource.data.displayNameSnapshot is string
+          && request.resource.data.displayNameSnapshot.size() >= 2
+          && request.resource.data.displayNameSnapshot.size() <= 30;
+
+        allow delete: if false;
       }
 
       match /guests/{guestId} {

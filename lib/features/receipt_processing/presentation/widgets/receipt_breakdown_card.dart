@@ -24,17 +24,19 @@ class ReceiptBreakdownCard extends StatelessWidget {
     required this.merchantName,
     required this.items,
     required this.subtotalMinor,
+    this.discountMinor = 0,
     required this.taxMinor,
     required this.serviceChargeMinor,
     this.title = 'Receipt breakdown',
     this.onEdit,
     super.key,
-});
+  });
 
   final String title;
   final String merchantName;
   final List<ReceiptBreakdownItem> items;
   final int subtotalMinor;
+  final int discountMinor;
   final int taxMinor;
   final int serviceChargeMinor;
   final VoidCallback? onEdit;
@@ -45,8 +47,11 @@ class ReceiptBreakdownCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalMinor = subtotalMinor + taxMinor + serviceChargeMinor;
-    final merchant = merchantName.trim().isEmpty ? 'Unknown merchant' : merchantName.trim();
+    final totalMinor =
+        subtotalMinor - discountMinor + taxMinor + serviceChargeMinor;
+    final merchant = merchantName.trim().isEmpty
+        ? 'Unknown merchant'
+        : merchantName.trim();
     final itemLabel = items.length == 1 ? '1 item' : '${items.length} items';
 
     return Card(
@@ -127,10 +132,12 @@ class ReceiptBreakdownCard extends StatelessWidget {
               label: 'Subtotal',
               value: _formatMoney(subtotalMinor),
             ),
-            _ReceiptAmountRow(
-              label: 'Tax',
-              value: _formatMoney(taxMinor),
-            ),
+            if (discountMinor > 0)
+              _ReceiptAmountRow(
+                label: 'Discount',
+                value: '-${_formatMoney(discountMinor)}',
+              ),
+            _ReceiptAmountRow(label: 'Tax', value: _formatMoney(taxMinor)),
             _ReceiptAmountRow(
               label: 'Service charge',
               value: _formatMoney(serviceChargeMinor),
@@ -260,11 +267,7 @@ class _ReceiptAmountRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          ResponsiveAmountText(
-            amount: value,
-            maximumWidth: 140,
-            style: style,
-          ),
+          ResponsiveAmountText(amount: value, maximumWidth: 140, style: style),
         ],
       ),
     );

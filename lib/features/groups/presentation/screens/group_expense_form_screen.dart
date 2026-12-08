@@ -71,6 +71,7 @@ class _GroupExpenseFormScreenState
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _subtotalController = TextEditingController();
+  final _discountController = TextEditingController();
   final _taxController = TextEditingController();
   final _serviceChargeController = TextEditingController();
   final _noteController = TextEditingController();
@@ -81,6 +82,7 @@ class _GroupExpenseFormScreenState
 
   GroupExpenseSplitMethod _splitMethod = GroupExpenseSplitMethod.equal;
   String? _payerId;
+  String _categoryId = 'expense_other';
   PaymentMethod _paymentMethod = PaymentMethod.cash;
   String? _participantError;
   DateTime _occurredAt = DateTime.now();
@@ -102,6 +104,7 @@ class _GroupExpenseFormScreenState
 
     _titleController.text = expense.title;
     _subtotalController.text = _formatInputAmount(expense.subtotalMinor);
+    _discountController.text = _formatInputAmount(expense.discountMinor);
     _taxController.text = _formatInputAmount(expense.taxMinor);
     _serviceChargeController.text = _formatInputAmount(
       expense.serviceChargeMinor,
@@ -109,6 +112,7 @@ class _GroupExpenseFormScreenState
     _noteController.text = expense.note ?? '';
 
     _payerId = expense.payerId;
+    _categoryId = expense.categoryId;
     _paymentMethod = expense.paymentMethod;
     _occurredAt = expense.occurredAt;
     _splitMethod = expense.splitMethod;
@@ -152,11 +156,12 @@ class _GroupExpenseFormScreenState
       transactionDate: expense.occurredAt,
       lineItems: lineItems,
       subtotalMinor: expense.subtotalMinor,
+      discountMinor: expense.discountMinor,
       taxMinor: expense.taxMinor,
       serviceChargeMinor: expense.serviceChargeMinor,
       totalMinor: expense.totalMinor,
       currency: expense.currency,
-      categoryId: widget.initialItems.first.categoryId,
+      categoryId: expense.categoryId,
       aiAssisted: expense.aiAssisted,
     );
 
@@ -172,6 +177,7 @@ class _GroupExpenseFormScreenState
   void dispose() {
     _titleController.dispose();
     _subtotalController.dispose();
+    _discountController.dispose();
     _taxController.dispose();
     _serviceChargeController.dispose();
     _noteController.dispose();
@@ -195,12 +201,16 @@ class _GroupExpenseFormScreenState
     return _parseAmount(_taxController.text);
   }
 
+  int get _discountMinor {
+    return _parseAmount(_discountController.text);
+  }
+
   int get _serviceChargeMinor {
     return _parseAmount(_serviceChargeController.text);
   }
 
   int get _totalMinor {
-    return _subtotalMinor + _taxMinor + _serviceChargeMinor;
+    return _subtotalMinor - _discountMinor + _taxMinor + _serviceChargeMinor;
   }
 
   String get _formattedTotal {
@@ -268,6 +278,22 @@ class _GroupExpenseFormScreenState
 
     if (amountMinor > MoneyLimits.maximumMinorUnits) {
       return 'The amount cannot exceed ${MoneyLimits.maximumFormatted}.';
+    }
+
+    return null;
+  }
+
+  String? _validateDiscount(String? value) {
+    final validationMessage = _validateOptionalAmount(value);
+
+    if (validationMessage != null) {
+      return validationMessage;
+    }
+
+    final discountMinor = MoneyInputParser.parseToMinorUnits(value ?? '') ?? 0;
+
+    if (discountMinor > _subtotalMinor) {
+      return 'The discount cannot exceed the expense amount.';
     }
 
     return null;
@@ -368,6 +394,7 @@ class _GroupExpenseFormScreenState
     setState(() {
       _receiptDraft = draft;
       _isReceiptAssisted = receiptAssisted;
+      _categoryId = draft.categoryId;
       _lineItemParticipantIds.clear();
 
       for (var index = 0; index < draft.lineItems.length; index++) {
@@ -375,6 +402,7 @@ class _GroupExpenseFormScreenState
       }
 
       _subtotalController.text = _formatInputAmount(draft.subtotalMinor);
+      _discountController.text = _formatInputAmount(draft.discountMinor);
       _taxController.text = _formatInputAmount(draft.taxMinor);
       _serviceChargeController.text = _formatInputAmount(
         draft.serviceChargeMinor,
@@ -438,7 +466,7 @@ class _GroupExpenseFormScreenState
       serviceChargeMinor: 0,
       totalMinor: 0,
       currency: widget.group.defaultCurrency,
-      categoryId: 'expense_other',
+      categoryId: _categoryId,
       aiAssisted: false,
     );
 
@@ -554,6 +582,19 @@ class _GroupExpenseFormScreenState
       }
     }
 
+    if (_totalMinor <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The total must be greater than zero.',
+            style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          ),
+        ),
+      );
+
+      return;
+    }
+
     if (_totalMinor > MoneyLimits.maximumMinorUnits) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -626,6 +667,7 @@ class _GroupExpenseFormScreenState
 
     if (receipt != null &&
         (receipt.subtotalMinor != _subtotalMinor ||
+            receipt.discountMinor != _discountMinor ||
             receipt.taxMinor != _taxMinor ||
             receipt.serviceChargeMinor != _serviceChargeMinor)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -655,6 +697,7 @@ class _GroupExpenseFormScreenState
         ? await controller.updateExpense(
             existingExpense: widget.existingExpense!,
             title: _titleController.text,
+            categoryId: _categoryId,
             participantIds: _selectedParticipantIds.toList(),
             splitMethod: _splitMethod,
             unequalSubtotalShares:
@@ -666,6 +709,7 @@ class _GroupExpenseFormScreenState
                 ? lineItemParticipantIds
                 : const <int, List<String>>{},
             subtotalMinor: _subtotalMinor,
+            discountMinor: _discountMinor,
             taxMinor: _taxMinor,
             serviceChargeMinor: _serviceChargeMinor,
             paymentMethod: _paymentMethod,
@@ -677,6 +721,7 @@ class _GroupExpenseFormScreenState
         : await controller.createExpense(
             groupId: widget.group.id,
             title: _titleController.text,
+            categoryId: _categoryId,
             payerId: payerId,
             participantIds: _selectedParticipantIds.toList(),
             splitMethod: _splitMethod,
@@ -689,6 +734,7 @@ class _GroupExpenseFormScreenState
                 ? lineItemParticipantIds
                 : const <int, List<String>>{},
             subtotalMinor: _subtotalMinor,
+            discountMinor: _discountMinor,
             taxMinor: _taxMinor,
             serviceChargeMinor: _serviceChargeMinor,
             currency: widget.group.defaultCurrency,
@@ -831,6 +877,7 @@ class _GroupExpenseFormScreenState
                           )
                           .toList(growable: false),
                       subtotalMinor: _receiptDraft!.subtotalMinor,
+                      discountMinor: _receiptDraft!.discountMinor,
                       taxMinor: _receiptDraft!.taxMinor,
                       serviceChargeMinor: _receiptDraft!.serviceChargeMinor,
                       onEdit: isSaving ? null : _editReceipt,
@@ -883,6 +930,41 @@ class _GroupExpenseFormScreenState
                   ),
                   const SizedBox(height: 26),
                   AppFormFieldShadow(
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey(_categoryId),
+                      initialValue: _categoryId,
+                      isExpanded: true,
+                      menuMaxHeight: 300,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 18,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Category',
+                      ),
+                      items: PredefinedTransactionCategories.expenses
+                          .map(
+                            (category) => DropdownMenuItem(
+                              value: category.id,
+                              child: Text(category.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: isSaving
+                          ? null
+                          : (categoryId) {
+                              if (categoryId != null) {
+                                setState(() {
+                                  _categoryId = categoryId;
+                                });
+                              }
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
                     child: TextFormField(
                       controller: _subtotalController,
                       enabled: !isSaving,
@@ -906,6 +988,36 @@ class _GroupExpenseFormScreenState
                         prefixText: '${widget.group.defaultCurrency} ',
                       ),
                       validator: _validateSubtotal,
+                      onChanged: (_) {
+                        setState(() {});
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: _discountController,
+                      enabled: !isSaving,
+                      readOnly: _receiptDraft != null,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 18,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration: AppStyles.formFieldDecoration(
+                        labelText: 'Discount',
+                        prefixText: '${widget.group.defaultCurrency} ',
+                      ),
+                      validator: _validateDiscount,
                       onChanged: (_) {
                         setState(() {});
                       },
@@ -1138,9 +1250,13 @@ class _GroupExpenseFormScreenState
                       guests: activeGuests,
                       selectedParticipantIds: _selectedParticipantIds,
                       controllers: _unequalShareControllers,
+                      subtotalMinor: _subtotalMinor,
                       currency: widget.group.defaultCurrency,
                       enabled: !isSaving,
                       validator: _validateUnequalShare,
+                      onSharesChanged: () {
+                        setState(() {});
+                      },
                     ),
                   ],
                   if (membersValue.isLoading || guestsValue.isLoading) ...[
@@ -1380,7 +1496,7 @@ class _ParticipantSelectionCard extends StatelessWidget {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  'Select the members and guests sharing this expense.',
+                  'Select who shared this expense.',
                   style: TextStyle(
                     fontFamily: 'Farsan',
                     color: AppColours.mutedText,
@@ -1471,18 +1587,22 @@ class _UnequalSharesCard extends StatelessWidget {
     required this.guests,
     required this.selectedParticipantIds,
     required this.controllers,
+    required this.subtotalMinor,
     required this.currency,
     required this.enabled,
     required this.validator,
+    required this.onSharesChanged,
   });
 
   final List<GroupMember> members;
   final List<GroupGuest> guests;
   final Set<String> selectedParticipantIds;
   final Map<String, TextEditingController> controllers;
+  final int subtotalMinor;
   final String currency;
   final bool enabled;
   final String? Function(String?) validator;
+  final VoidCallback onSharesChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1505,6 +1625,32 @@ class _UnequalSharesCard extends StatelessWidget {
               (participant) => selectedParticipantIds.contains(participant.id),
             )
             .toList();
+
+    if (participants.isNotEmpty) {
+      final enteredTotal = participants.take(participants.length - 1).fold<int>(
+        0,
+        (total, participant) {
+          final controller = controllers[participant.id];
+          final shareMinor = MoneyInputParser.parseToMinorUnits(
+            controller?.text ?? '',
+          );
+
+          return total + (shareMinor ?? 0);
+        },
+      );
+
+      final remainingMinor = subtotalMinor - enteredTotal;
+      final calculatedMinor = remainingMinor > 0 ? remainingMinor : 0;
+      final calculatedText = (calculatedMinor / 100).toStringAsFixed(2);
+      final finalController = controllers[participants.last.id];
+
+      if (finalController != null && finalController.text != calculatedText) {
+        finalController.value = TextEditingValue(
+          text: calculatedText,
+          selection: TextSelection.collapsed(offset: calculatedText.length),
+        );
+      }
+    }
 
     return Material(
       color: AppColours.white,
@@ -1530,7 +1676,8 @@ class _UnequalSharesCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             const Text(
-              "Enter each participant's share before tax and service charge.",
+              "Enter each participant's share before tax and service charges. "
+              'The final share is calculated automatically.',
               style: TextStyle(
                 fontFamily: 'Farsan',
                 color: AppColours.mutedText,
@@ -1539,30 +1686,48 @@ class _UnequalSharesCard extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             for (var index = 0; index < participants.length; index++) ...[
-              AppFormFieldShadow(
-                child: TextFormField(
-                  controller: controllers[participants[index].id],
-                  enabled: enabled,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d{0,2}'),
+              Builder(
+                builder: (context) {
+                  final participant = participants[index];
+                  final isFinalParticipant = index == participants.length - 1;
+
+                  return AppFormFieldShadow(
+                    child: TextFormField(
+                      controller: controllers[participant.id],
+                      enabled: enabled,
+                      readOnly: isFinalParticipant,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
+                        ),
+                      ],
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 18,
+                        letterSpacing: 0.5,
+                      ),
+                      decoration:
+                          AppStyles.formFieldDecoration(
+                            labelText: isFinalParticipant
+                                ? '${participant.name} (remaining share)'
+                                : participant.name,
+                            prefixText: '$currency ',
+                          ).copyWith(
+                            helperText: isFinalParticipant
+                                ? 'Calculated automatically'
+                                : null,
+                          ),
+                      validator: validator,
+                      onChanged: isFinalParticipant
+                          ? null
+                          : (_) => onSharesChanged(),
                     ),
-                  ],
-                  style: const TextStyle(
-                    fontFamily: 'Farsan',
-                    color: AppColours.ink,
-                    fontSize: 18,
-                    letterSpacing: 0.5,
-                  ),
-                  decoration: AppStyles.formFieldDecoration(
-                    labelText: participants[index].name,
-                    prefixText: '$currency ',
-                  ),
-                  validator: validator,
-                ),
+                  );
+                },
               ),
               if (index != participants.length - 1) const SizedBox(height: 18),
             ],

@@ -25,6 +25,12 @@ abstract final class ReceiptDraftValidator {
       errors.add('The receipt subtotal cannot be negative.');
     }
 
+    if (draft.discountMinor < 0) {
+      errors.add('The receipt discount cannot be negative.');
+    } else if (draft.discountMinor > draft.subtotalMinor) {
+      errors.add('The receipt discount cannot exceed the subtotal.');
+    }
+
     if (draft.taxMinor < 0) {
       errors.add('The receipt tax cannot be negative.');
     }
@@ -97,11 +103,14 @@ abstract final class ReceiptDraftValidator {
     }
 
     final calculatedTotalMinor =
-        draft.subtotalMinor + draft.taxMinor + draft.serviceChargeMinor;
+        draft.subtotalMinor -
+        draft.discountMinor +
+        draft.taxMinor +
+        draft.serviceChargeMinor;
 
     if (calculatedTotalMinor != draft.totalMinor) {
       errors.add(
-        'The receipt total does not match the subtotal, tax and '
+        'The receipt total does not match the subtotal, discount, tax and '
         'service charge.',
       );
     }

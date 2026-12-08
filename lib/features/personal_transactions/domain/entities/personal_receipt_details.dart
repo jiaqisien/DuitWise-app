@@ -18,6 +18,7 @@ class PersonalReceiptDetails {
   const PersonalReceiptDetails({
     required this.merchantName,
     required this.subtotalMinor,
+    this.discountMinor = 0,
     required this.taxMinor,
     required this.serviceChargeMinor,
     required this.items,
@@ -25,6 +26,7 @@ class PersonalReceiptDetails {
 
   final String merchantName;
   final int subtotalMinor;
+  final int discountMinor;
   final int taxMinor;
   final int serviceChargeMinor;
   final List<PersonalReceiptItem> items;

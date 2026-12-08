@@ -243,27 +243,29 @@ class _AddPersonalTransactionScreenState
                   ),
                   const SizedBox(height: 14),
                   Row(
-                      children: [
-                        Icon(
-                          TransactionCategoryIcons.forCategory(suggestion.categoryId),
-                          color: AppColours.ink,
-                          size: 21,
+                    children: [
+                      Icon(
+                        TransactionCategoryIcons.forCategory(
+                          suggestion.categoryId,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            categoryName,
-                            softWrap: true,
-                            style: const TextStyle(
-                              fontFamily: 'Farsan',
-                              color: AppColours.ink,
-                              fontSize: 22,
-                              letterSpacing: 0.5,
-                            ),
+                        color: AppColours.ink,
+                        size: 21,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          categoryName,
+                          softWrap: true,
+                          style: const TextStyle(
+                            fontFamily: 'Farsan',
+                            color: AppColours.ink,
+                            fontSize: 22,
+                            letterSpacing: 0.5,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     suggestion.reason,
@@ -275,7 +277,7 @@ class _AddPersonalTransactionScreenState
                       letterSpacing: 0.5,
                       height: 1.25,
                     ),
-                  ),  
+                  ),
                   const SizedBox(height: 22),
                   OutlinedButton(
                     onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -285,7 +287,7 @@ class _AddPersonalTransactionScreenState
                   const SizedBox(height: 15),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(dialogContext).pop(true),
-                    style: AppStyles.primaryActionButton,
+                    style: AppStyles.neutralActionButton,
                     icon: const Icon(Icons.check, size: 17),
                     label: const Text('Apply suggestion'),
                   ),
@@ -321,19 +323,20 @@ class _AddPersonalTransactionScreenState
       _receiptDetails = PersonalReceiptDetails(
         merchantName: receipt.merchantName,
         subtotalMinor: receipt.subtotalMinor,
+        discountMinor: receipt.discountMinor,
         taxMinor: receipt.taxMinor,
         serviceChargeMinor: receipt.serviceChargeMinor,
-        items: receipt.lineItems.map(
-          (item) {
-            return PersonalReceiptItem(
-              name: item.name,
-              quantity: item.quantity,
-              unitAmountMinor: item.unitAmountMinor,
-              subtotalMinor: item.subtotalMinor,
-              categoryId: item.categoryId,
-            );
-          },
-        ).toList(growable: false),
+        items: receipt.lineItems
+            .map((item) {
+              return PersonalReceiptItem(
+                name: item.name,
+                quantity: item.quantity,
+                unitAmountMinor: item.unitAmountMinor,
+                subtotalMinor: item.subtotalMinor,
+                categoryId: item.categoryId,
+              );
+            })
+            .toList(growable: false),
       );
 
       if (_noteController.text.trim().isEmpty) {
@@ -393,9 +396,7 @@ class _AddPersonalTransactionScreenState
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-          'The item details were added to your expense.',
-        ),
+        content: Text('The item details were added to your expense.'),
       ),
     );
   }
@@ -410,22 +411,27 @@ class _AddPersonalTransactionScreenState
     final draft = ReceiptDraft(
       merchantName: details.merchantName,
       transactionDate: _occurredAt,
-      lineItems: details.items.map(
-        (item) {
-          return ReceiptLineItem(
-            name: item.name,
-            quantity: item.quantity,
-            unitAmountMinor: item.unitAmountMinor,
-            subtotalMinor: item.subtotalMinor,
-            categoryId: item.categoryId,
-            aiSuggested: _aiAssisted,
-          );
-        },
-      ).toList(growable: false),
+      lineItems: details.items
+          .map((item) {
+            return ReceiptLineItem(
+              name: item.name,
+              quantity: item.quantity,
+              unitAmountMinor: item.unitAmountMinor,
+              subtotalMinor: item.subtotalMinor,
+              categoryId: item.categoryId,
+              aiSuggested: _aiAssisted,
+            );
+          })
+          .toList(growable: false),
       subtotalMinor: details.subtotalMinor,
+      discountMinor: details.discountMinor,
       taxMinor: details.taxMinor,
       serviceChargeMinor: details.serviceChargeMinor,
-      totalMinor: details.subtotalMinor + details.taxMinor + details.serviceChargeMinor,
+      totalMinor:
+          details.subtotalMinor -
+          details.discountMinor +
+          details.taxMinor +
+          details.serviceChargeMinor,
       currency: 'MYR',
       categoryId: _categoryId,
       aiAssisted: _aiAssisted,
@@ -440,10 +446,7 @@ class _AddPersonalTransactionScreenState
       return;
     }
 
-    _applyReceiptDraft(
-      updatedReceipt,
-      source: _source,
-    );
+    _applyReceiptDraft(updatedReceipt, source: _source);
   }
 
   Future<void> _saveTransaction() async {
@@ -463,7 +466,8 @@ class _AddPersonalTransactionScreenState
 
     if (receiptDetails != null) {
       final receiptTotalMinor =
-          receiptDetails.subtotalMinor +
+          receiptDetails.subtotalMinor -
+          receiptDetails.discountMinor +
           receiptDetails.taxMinor +
           receiptDetails.serviceChargeMinor;
 
@@ -632,10 +636,7 @@ class _AddPersonalTransactionScreenState
                     FilledButton.icon(
                       onPressed: isSaving ? null : _openManualItemEntry,
                       style: AppStyles.primaryActionButton,
-                      icon: const Icon(
-                        Icons.format_list_bulleted,
-                        size: 17,
-                      ),
+                      icon: const Icon(Icons.format_list_bulleted, size: 17),
                       label: const Text('Add item details'),
                     ),
                     const SizedBox(height: 30),
@@ -643,18 +644,22 @@ class _AddPersonalTransactionScreenState
                   if (_receiptDetails != null) ...[
                     ReceiptBreakdownCard(
                       merchantName: _receiptDetails!.merchantName,
-                      items: _receiptDetails!.items.map(
-                        (item) {
-                          return ReceiptBreakdownItem(
-                            name: item.name,
-                            quantity: item.quantity,
-                            unitAmountMinor: item.unitAmountMinor,
-                            subtotalMinor: item.subtotalMinor,
-                            categoryName: PredefinedTransactionCategories.nameFor(item.categoryId),
-                          );
-                        },
-                      ).toList(growable: false),
+                      items: _receiptDetails!.items
+                          .map((item) {
+                            return ReceiptBreakdownItem(
+                              name: item.name,
+                              quantity: item.quantity,
+                              unitAmountMinor: item.unitAmountMinor,
+                              subtotalMinor: item.subtotalMinor,
+                              categoryName:
+                                  PredefinedTransactionCategories.nameFor(
+                                    item.categoryId,
+                                  ),
+                            );
+                          })
+                          .toList(growable: false),
                       subtotalMinor: _receiptDetails!.subtotalMinor,
+                      discountMinor: _receiptDetails!.discountMinor,
                       taxMinor: _receiptDetails!.taxMinor,
                       serviceChargeMinor: _receiptDetails!.serviceChargeMinor,
                       onEdit: _editReceipt,

@@ -298,7 +298,7 @@ class FirestoreGroupDataSource {
           'amountMinor': shareMinor,
           'currency': expenseData['currency'],
           'occurredAt': settlementData['paidAt'],
-          'categoryId': 'expense_other',
+          'categoryId': expenseData['categoryId'] as String? ?? 'expense_other',
           'paymentMethod': settlementData['paymentMethod'],
           'note': 'Group expense: ${expenseData['title']}',
           'receiptDetails': null,

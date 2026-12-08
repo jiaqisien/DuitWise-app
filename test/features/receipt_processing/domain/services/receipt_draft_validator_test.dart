@@ -28,9 +28,10 @@ void main() {
           ),
         ],
         subtotalMinor: 3200,
+        discountMinor: 180,
         taxMinor: 320,
         serviceChargeMinor: 160,
-        totalMinor: 3680,
+        totalMinor: 3500,
         currency: 'MYR',
         categoryId: 'expense_food',
         aiAssisted: true,
@@ -101,7 +102,7 @@ void main() {
       expect(
         errors,
         contains(
-          'The receipt total does not match the subtotal, tax and '
+          'The receipt total does not match the subtotal, discount, tax and '
           'service charge.',
         ),
       );

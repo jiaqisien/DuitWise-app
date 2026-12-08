@@ -77,6 +77,7 @@ abstract final class PersonalTransactionMapper {
     return {
       'merchantName': details.merchantName,
       'subtotalMinor': details.subtotalMinor,
+      'discountMinor': details.discountMinor,
       'taxMinor': details.taxMinor,
       'serviceChargeMinor': details.serviceChargeMinor,
       'items': details.items
@@ -107,12 +108,14 @@ abstract final class PersonalTransactionMapper {
     final data = Map<String, dynamic>.from(value);
     final merchantName = data['merchantName'];
     final subtotalMinor = data['subtotalMinor'];
+    final discountMinor = data['discountMinor'] ?? 0;
     final taxMinor = data['taxMinor'];
     final serviceChargeMinor = data['serviceChargeMinor'];
     final rawItems = data['items'];
 
     if (merchantName is! String ||
         subtotalMinor is! int ||
+        discountMinor is! int ||
         taxMinor is! int ||
         serviceChargeMinor is! int ||
         rawItems is! List) {
@@ -159,6 +162,7 @@ abstract final class PersonalTransactionMapper {
     return PersonalReceiptDetails(
       merchantName: merchantName,
       subtotalMinor: subtotalMinor,
+      discountMinor: discountMinor,
       taxMinor: taxMinor,
       serviceChargeMinor: serviceChargeMinor,
       items: items,

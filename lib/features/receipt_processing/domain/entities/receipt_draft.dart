@@ -6,6 +6,7 @@ class ReceiptDraft {
     required this.transactionDate,
     required this.lineItems,
     required this.subtotalMinor,
+    this.discountMinor = 0,
     required this.taxMinor,
     required this.serviceChargeMinor,
     required this.totalMinor,
@@ -19,6 +20,7 @@ class ReceiptDraft {
   final List<ReceiptLineItem> lineItems;
 
   final int subtotalMinor;
+  final int discountMinor;
   final int taxMinor;
   final int serviceChargeMinor;
   final int totalMinor;

@@ -126,6 +126,7 @@ class PersonalTransactionDetailsScreen extends ConsumerWidget {
                   })
                   .toList(growable: false),
               subtotalMinor: receiptDetails.subtotalMinor,
+              discountMinor: receiptDetails.discountMinor,
               taxMinor: receiptDetails.taxMinor,
               serviceChargeMinor: receiptDetails.serviceChargeMinor,
             ),
