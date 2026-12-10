@@ -6,6 +6,11 @@ import {
   Timestamp,
 } from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {logger} from "firebase-functions";
+
+import {
+  createGroupMemberJoinedNotification,
+} from "./send_group_notifications";
 
 if (getApps().length === 0) {
   initializeApp();
@@ -334,6 +339,18 @@ export const acceptGroupInvitation = onCall(
         };
       },
     );
+
+    if (!result.alreadyMember) {
+      try {
+        await createGroupMemberJoinedNotification(result.groupId, userId);
+      } catch (error) {
+        logger.error("Member-joined notification creation failed.", {
+          groupId: result.groupId,
+          userId,
+          error,
+        });
+      }
+    }
 
     return result;
   },

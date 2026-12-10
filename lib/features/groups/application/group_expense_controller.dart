@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -243,6 +244,14 @@ class GroupExpenseController extends AsyncNotifier<void> {
         allocations: allocations,
         items: items,
       );
+
+      try {
+        await ref
+            .read(groupNotificationDataSourceProvider)
+            .notifyExpenseCreated(groupId: groupId, expenseId: expenseId);
+      } catch (error) {
+        debugPrint('Group expense notification error: $error');
+      }
     });
 
     if (!state.hasError) {
@@ -560,6 +569,18 @@ class GroupExpenseController extends AsyncNotifier<void> {
       await ref.read(recordGroupExpenseSettlementProvider)(
         settlement: settlement,
       );
+
+      try {
+        await ref
+            .read(groupNotificationDataSourceProvider)
+            .notifySettlementCreated(
+              groupId: groupId,
+              expenseId: expenseId,
+              settlementId: settlement.id,
+            );
+      } catch (error) {
+        debugPrint('Group settlement notification error: $error');
+      }
     });
 
     if (!state.hasError) {

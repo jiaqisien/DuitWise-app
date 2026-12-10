@@ -13,7 +13,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
 import '../../../budgets/application/budget_providers.dart';
+import '../../../groups/application/group_expense_providers.dart';
+import '../../../groups/application/group_providers.dart';
+import '../../../groups/presentation/screens/group_expense_details_screen.dart';
 import '../../../recurring_expenses/application/recurring_expense_providers.dart';
+import '../../../../core/presentation/widgets/app_brand_header.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({required this.onBack, super.key});
@@ -60,15 +64,74 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         }
 
         if (recurringExpense == null) {
-          _showMessage(
-            'The related recurring expense is no longer available.',
-          );
+          _showMessage('The related recurring expense is no longer available.');
           return;
         }
 
         await context.push(
           AppRoutes.recurringExpenseDetails,
           extra: recurringExpense,
+        );
+
+        return;
+      }
+
+      if (referenceType == 'group') {
+        final groupId = notification.referenceId;
+
+        if (groupId == null || groupId.isEmpty) {
+          _showMessage('This notification does not contain a group reference.');
+          return;
+        }
+
+        final group = await ref.read(getGroupProvider).call(groupId: groupId);
+
+        if (!mounted) {
+          return;
+        }
+
+        if (group == null) {
+          _showMessage('The related group is no longer available.');
+          return;
+        }
+
+        await context.push(AppRoutes.groupDetails, extra: group);
+
+        return;
+      }
+
+      if (referenceType == 'group_expense') {
+        final referenceParts = notification.referenceId?.split('/');
+
+        if (referenceParts == null || referenceParts.length != 2) {
+          _showMessage(
+            'This notification does not contain a group expense reference.',
+          );
+          return;
+        }
+
+        final groupId = referenceParts[0];
+        final expenseId = referenceParts[1];
+        final group = await ref.read(getGroupProvider).call(groupId: groupId);
+        final expense = await ref.read(
+          groupExpenseProvider((groupId: groupId, expenseId: expenseId)).future,
+        );
+
+        if (!mounted) {
+          return;
+        }
+
+        if (group == null || expense == null) {
+          _showMessage('The related group expense is no longer available.');
+          return;
+        }
+
+        await context.push(
+          AppRoutes.groupExpenseDetails,
+          extra: GroupExpenseDetailsArguments(
+            group: group,
+            expenseId: expenseId,
+          ),
         );
 
         return;
@@ -143,7 +206,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           color: AppColours.background,
           child: Column(
             children: [
-              const _BrandHeader(),
+              const AppBrandHeader(),
               AppSectionHeader(title: 'Notifications', onBack: widget.onBack),
               Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -220,25 +283,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 }
 
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 55,
-      width: double.infinity,
-      color: AppColours.paleYellow,
-      alignment: Alignment.center,
-      child: Image.asset(
-        'assets/images/DuitWise.png',
-        width: 92,
-        fit: BoxFit.contain,
-      ),
-    );
-  }
-}
-
 class _EmptyNotifications extends StatelessWidget {
   const _EmptyNotifications({required this.showingUnread});
 
@@ -247,19 +291,31 @@ class _EmptyNotifications extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          showingUnread
-              ? 'You have read every notification.'
-              : 'You do not have any notifications yet.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColours.mutedText,
-            fontSize: 20,
-            fontWeight: FontWeight.w500,
-            height: 1.3,
-            letterSpacing: 0.3,
+      child: Transform.translate(
+        offset: const Offset(0, -35),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.notifications_none_outlined,
+                size: 52,
+                color: AppColours.mutedText,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                showingUnread
+                    ? 'You have read every notification.'
+                    : 'You do not have any notifications yet.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColours.ink,
+                  fontSize: 20,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
           ),
         ),
       ),

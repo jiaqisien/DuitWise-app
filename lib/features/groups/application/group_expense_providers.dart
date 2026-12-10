@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/firebase/firebase_providers.dart';
+import '../data/data_sources/firebase_group_notification_data_source.dart';
 import '../data/data_sources/firestore_group_expense_data_source.dart';
 import '../data/repositories/firestore_group_expense_repository.dart';
 import '../domain/entities/group_expense.dart';
@@ -16,6 +17,13 @@ import 'use_cases/update_group_expense.dart';
 import 'use_cases/delete_group_expense.dart';
 
 typedef GroupExpenseReference = ({String groupId, String expenseId});
+
+final groupNotificationDataSourceProvider =
+    Provider<FirebaseGroupNotificationDataSource>((ref) {
+      return FirebaseGroupNotificationDataSource(
+        ref.watch(firebaseFunctionsProvider),
+      );
+    });
 
 final groupExpenseDataSourceProvider =
     Provider<FirestoreGroupExpenseDataSource>((ref) {

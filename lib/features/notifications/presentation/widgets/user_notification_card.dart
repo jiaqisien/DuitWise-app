@@ -64,7 +64,7 @@ class UserNotificationCard extends StatelessWidget {
                         Text(
                           _formatCreatedAt(notification.createdAt),
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 15,
                             color: AppColours.mutedText,
                           ),
                         ),

@@ -36,3 +36,8 @@ export {
 export {
   revokeGroupInvitation,
 } from "./groups/revoke_group_invitation";
+
+export {
+  notifyGroupExpenseCreated,
+  notifyGroupSettlementCreated,
+} from "./groups/send_group_notifications";

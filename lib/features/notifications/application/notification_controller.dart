@@ -86,4 +86,17 @@ class NotificationController extends AsyncNotifier<void> {
       platform: kIsWeb ? DevicePlatform.web : DevicePlatform.android,
     );
   }
+
+  Future<void> unregisterCurrentDevice({required String ownerId}) async {
+    final deviceId = await ref
+        .read(deviceIdentifierServiceProvider)
+        .getOrCreateDeviceId();
+
+    await ref
+        .read(deviceTokenRepositoryProvider)
+        .disableDeviceToken(ownerId: ownerId, deviceId: deviceId);
+
+    await _tokenRefreshSubscription?.cancel();
+    _tokenRefreshSubscription = null;
+  }
 }

@@ -47,6 +47,15 @@ class DuitWiseApp extends ConsumerWidget {
         return;
       }
 
+      final notificationOwnerId = message.data['ownerId'];
+      final authenticatedUser = ref.read(authenticationStateProvider).value;
+
+      if (notificationOwnerId != null &&
+          notificationOwnerId.isNotEmpty &&
+          notificationOwnerId != authenticatedUser?.uid) {
+        return;
+      }
+
       final title =
           message.notification?.title ?? message.data['title'] ?? 'DuitWise';
 
