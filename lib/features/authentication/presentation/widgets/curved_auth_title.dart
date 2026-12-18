@@ -26,41 +26,45 @@ class CurvedAuthTitle extends StatelessWidget {
       label: text,
       child: ExcludeSemantics(
         child: SizedBox(
+          width: double.infinity,
           height: 42,
           child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(text.length, (index) {
-                final distanceFromCentre = index - centre;
-                final normalisedDistance = centre == 0
-                    ? 0.0
-                    : distanceFromCentre / centre;
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(text.length, (index) {
+                  final distanceFromCentre = index - centre;
+                  final normalisedDistance = centre == 0
+                      ? 0.0
+                      : distanceFromCentre / centre;
 
-                final verticalOffset =
-                    curveHeight * normalisedDistance * normalisedDistance;
+                  final verticalOffset =
+                      curveHeight * normalisedDistance * normalisedDistance;
 
-                final rotation = normalisedDistance * rotationAmount;
+                  final rotation = normalisedDistance * rotationAmount;
 
-                return Transform.translate(
-                  offset: Offset(0, verticalOffset),
-                  child: Transform.rotate(
-                    angle: rotation,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: characterSpacing,
-                      ),
-                      child: Text(
-                        text[index],
-                        style: TextStyle(
-                          color: AppColours.ink,
-                          fontSize: fontSize,
-                          height: 1,
+                  return Transform.translate(
+                    offset: Offset(0, verticalOffset),
+                    child: Transform.rotate(
+                      angle: rotation,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: characterSpacing,
+                        ),
+                        child: Text(
+                          text[index],
+                          style: TextStyle(
+                            color: AppColours.ink,
+                            fontSize: fontSize,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                }),
+              ),
             ),
           ),
         ),

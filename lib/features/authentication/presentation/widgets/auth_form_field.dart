@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
@@ -17,10 +18,12 @@ class AuthFormField extends StatelessWidget {
     this.obscureText = false,
     this.suffixIcon,
     this.onFieldSubmitted,
+    this.inputFormatters,
+    this.maxLength,
     this.isDense = true,
-    this.verticalPadding = 12,
-    this.shadowTop = 1,
-    this.shadowHorizontalInset = 3,
+    this.verticalPadding = 9,
+    this.shadowTop = 0,
+    this.shadowHorizontalInset = 0,
     this.shadowHeight = 44,
     super.key,
   });
@@ -37,6 +40,8 @@ class AuthFormField extends StatelessWidget {
   final bool obscureText;
   final Widget? suffixIcon;
   final ValueChanged<String>? onFieldSubmitted;
+  final List<TextInputFormatter>? inputFormatters;
+  final int? maxLength;
   final bool isDense;
   final double verticalPadding;
   final double shadowTop;
@@ -60,11 +65,16 @@ class AuthFormField extends StatelessWidget {
           height: shadowHeight,
           child: const DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColours.white,
               borderRadius: BorderRadius.all(
                 Radius.circular(AppStyles.cardRadius),
               ),
-              boxShadow: [AppStyles.gentleShadow],
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x30000000),
+                  offset: Offset(0, 1),
+                  blurRadius: 1,
+                ),
+              ],
             ),
           ),
         ),
@@ -76,6 +86,8 @@ class AuthFormField extends StatelessWidget {
           textCapitalization: textCapitalization,
           autocorrect: autocorrect,
           obscureText: obscureText,
+          inputFormatters: inputFormatters,
+          maxLength: maxLength,
           validator: validator,
           onFieldSubmitted: onFieldSubmitted,
           style: const TextStyle(

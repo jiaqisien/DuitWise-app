@@ -16,16 +16,29 @@ Future<bool> showAppConfirmationDialog({
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
+      final screenHeight = MediaQuery.sizeOf(dialogContext).height;
+      final bottomInset = MediaQuery.viewInsetsOf(dialogContext).bottom;
+      final isShortScreen = screenHeight < 500;
+
       return Dialog(
         backgroundColor: AppColours.paleYellow,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(
           side: const BorderSide(color: AppColours.ink, width: 1),
           borderRadius: BorderRadius.circular(19),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
+          constraints: BoxConstraints(
+            maxWidth: 340,
+            maxHeight: screenHeight - bottomInset - 32,
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              22,
+              isShortScreen ? 8 : 14,
+              22,
+              isShortScreen ? 28 : 34,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -37,14 +50,17 @@ Future<bool> showAppConfirmationDialog({
                       Navigator.of(dialogContext).pop(false);
                     },
                     tooltip: 'Close',
-                    icon: const Icon(
+                    visualDensity: isShortScreen
+                        ? VisualDensity.compact
+                        : VisualDensity.standard,
+                    icon: Icon(
                       Icons.close,
                       color: AppColours.ink,
-                      size: 28,
+                      size: isShortScreen ? 24 : 28,
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: isShortScreen ? 2 : 4),
                 Text(
                   title,
                   style: const TextStyle(
@@ -54,7 +70,7 @@ Future<bool> showAppConfirmationDialog({
                     letterSpacing: 0.75,
                   ),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: isShortScreen ? 6 : 10),
                 Text(
                   message,
                   softWrap: true,
@@ -66,7 +82,7 @@ Future<bool> showAppConfirmationDialog({
                     height: 1.25,
                   ),
                 ),
-                const SizedBox(height: 22),
+                SizedBox(height: isShortScreen ? 14 : 22),
                 if (confirmFirst) ...[
                   OutlinedButton.icon(
                     onPressed: () {
@@ -83,7 +99,7 @@ Future<bool> showAppConfirmationDialog({
                     ),
                     label: Text(confirmLabel),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: isShortScreen ? 8 : 12),
                   OutlinedButton(
                     onPressed: () {
                       Navigator.of(dialogContext).pop(false);
@@ -99,7 +115,7 @@ Future<bool> showAppConfirmationDialog({
                     style: AppStyles.primaryActionButton,
                     child: Text(cancelLabel),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: isShortScreen ? 8 : 12),
                   OutlinedButton.icon(
                     onPressed: () {
                       Navigator.of(dialogContext).pop(true);

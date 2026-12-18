@@ -106,7 +106,7 @@ abstract final class AppStyles {
       suffixStyle: const TextStyle(
         fontFamily: 'Farsan',
         color: AppColours.ink,
-        fontSize: 15,
+        fontSize: 18,
       ),
       suffixIcon: suffixIcon,
       filled: true,
@@ -115,7 +115,7 @@ abstract final class AppStyles {
       floatingLabelBehavior: FloatingLabelBehavior.always,
       labelStyle: const TextStyle(
         color: AppColours.ink,
-        fontSize: 15,
+        fontSize: 18,
         letterSpacing: 0.75,
       ),
       floatingLabelStyle: const TextStyle(
@@ -125,7 +125,7 @@ abstract final class AppStyles {
       ),
       prefixStyle: const TextStyle(
         color: AppColours.ink,
-        fontSize: 15,
+        fontSize: 18,
         letterSpacing: 0.5,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),

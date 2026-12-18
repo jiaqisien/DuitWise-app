@@ -81,6 +81,26 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      datePickerTheme: DatePickerThemeData(
+        cancelButtonStyle: TextButton.styleFrom(
+          foregroundColor: AppColours.ink,
+          textStyle: const TextStyle(
+            fontFamily: 'Farsan',
+            fontSize: 18,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0.5,
+          ),
+        ),
+        confirmButtonStyle: TextButton.styleFrom(
+          foregroundColor: AppColours.ink,
+          textStyle: const TextStyle(
+            fontFamily: 'Farsan',
+            fontSize: 18,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           foregroundColor: AppColours.ink,

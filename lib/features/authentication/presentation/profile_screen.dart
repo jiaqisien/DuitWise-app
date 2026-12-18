@@ -11,6 +11,7 @@ import '../../../core/presentation/widgets/app_section_header.dart';
 import '../application/authentication_controller.dart';
 import '../application/authentication_providers.dart';
 import '../domain/entities/user_profile.dart';
+import '../../notifications/application/notification_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({required this.onBack, super.key});
@@ -87,6 +88,18 @@ class ProfileScreen extends ConsumerWidget {
       return;
     }
 
+    final authenticatedUser = ref.read(authenticationStateProvider).value;
+
+    if (authenticatedUser != null) {
+      try {
+        await ref
+            .read(notificationControllerProvider.notifier)
+            .unregisterCurrentDevice(ownerId: authenticatedUser.uid);
+      } catch (error) {
+        debugPrint('Device notification sign-out error: $error');
+      }
+    }
+
     final succeeded = await ref
         .read(authenticationControllerProvider.notifier)
         .signOut();
@@ -106,82 +119,86 @@ class ProfileScreen extends ConsumerWidget {
     final authenticationAction = ref.watch(authenticationControllerProvider);
 
     return ColoredBox(
-      color: AppColours.background,
+      color: AppColours.paleYellow,
       child: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            const AppBrandHeader(),
-            AppSectionHeader(title: 'Profile', onBack: onBack),
-            Expanded(
-              child: profileState.when(
-                data: (profile) {
-                  if (profile == null) {
-                    return _ProfileMessage(
-                      icon: Icons.person_off_outlined,
-                      message: 'Your profile information is unavailable.',
-                      onRetry: () {
-                        ref.invalidate(currentUserProfileProvider);
-                      },
-                    );
-                  }
+        child: ColoredBox(
+          color: AppColours.background,
+          child: Column(
+            children: [
+              const AppBrandHeader(),
+              AppSectionHeader(title: 'Profile', onBack: onBack),
+              Expanded(
+                child: profileState.when(
+                  data: (profile) {
+                    if (profile == null) {
+                      return _ProfileMessage(
+                        icon: Icons.person_off_outlined,
+                        message: 'Your profile information is unavailable.',
+                        onRetry: () {
+                          ref.invalidate(currentUserProfileProvider);
+                        },
+                      );
+                    }
 
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 34),
-                    children: [
-                      _ProfileIdentity(
-                        profile: profile,
-                        onEdit: authenticationAction.isLoading
-                            ? null
-                            : () => _editProfile(context, profile),
-                      ),
-                      const SizedBox(height: 30),
-                      _AccountSettings(
-                        currency: profile.baseCurrency,
-                        onResetPassword: authenticationAction.isLoading
-                            ? null
-                            : () => _resetPassword(context, ref, profile.email),
-                      ),
-                      const SizedBox(height: 30),
-                      OutlinedButton.icon(
-                        style: AppStyles.destructiveActionButton,
-                        onPressed: authenticationAction.isLoading
-                            ? null
-                            : () => _signOut(context, ref),
-                        icon: authenticationAction.isLoading
-                            ? const SizedBox(
-                                width: 17,
-                                height: 17,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColours.mutedText,
-                                ),
-                              )
-                            : const Icon(Icons.logout, size: 19),
-                        label: Text(
-                          authenticationAction.isLoading
-                              ? 'Please wait...'
-                              : 'Sign out',
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 34),
+                      children: [
+                        _ProfileIdentity(
+                          profile: profile,
+                          onEdit: authenticationAction.isLoading
+                              ? null
+                              : () => _editProfile(context, profile),
                         ),
-                      ),
-                    ],
-                  );
-                },
-                loading: () => const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColours.signInYellow,
+                        const SizedBox(height: 30),
+                        _AccountSettings(
+                          currency: profile.baseCurrency,
+                          onResetPassword: authenticationAction.isLoading
+                              ? null
+                              : () =>
+                                    _resetPassword(context, ref, profile.email),
+                        ),
+                        const SizedBox(height: 30),
+                        OutlinedButton.icon(
+                          style: AppStyles.destructiveActionButton,
+                          onPressed: authenticationAction.isLoading
+                              ? null
+                              : () => _signOut(context, ref),
+                          icon: authenticationAction.isLoading
+                              ? const SizedBox(
+                                  width: 17,
+                                  height: 17,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColours.mutedText,
+                                  ),
+                                )
+                              : const Icon(Icons.logout, size: 19),
+                          label: Text(
+                            authenticationAction.isLoading
+                                ? 'Please wait...'
+                                : 'Sign out',
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                  loading: () => const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColours.signInYellow,
+                    ),
+                  ),
+                  error: (_, _) => _ProfileMessage(
+                    icon: Icons.cloud_off_outlined,
+                    message: 'Your profile could not be loaded.',
+                    onRetry: () {
+                      ref.invalidate(currentUserProfileProvider);
+                    },
                   ),
                 ),
-                error: (_, _) => _ProfileMessage(
-                  icon: Icons.cloud_off_outlined,
-                  message: 'Your profile could not be loaded.',
-                  onRetry: () {
-                    ref.invalidate(currentUserProfileProvider);
-                  },
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

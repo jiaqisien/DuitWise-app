@@ -27,7 +27,7 @@ class AppDateFormField extends StatelessWidget {
         style: const TextStyle(
           fontFamily: 'Farsan',
           color: AppColours.ink,
-          fontSize: 15,
+          fontSize: 18,
           letterSpacing: 0.5,
         ),
         decoration: AppStyles.formFieldDecoration(

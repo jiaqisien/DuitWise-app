@@ -8,14 +8,20 @@ class AppBrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 55,
+      height: 70,
       width: double.infinity,
       color: AppColours.paleYellow,
       alignment: Alignment.center,
-      child: Image.asset(
-        'assets/images/DuitWise.png',
-        width: 92,
-        fit: BoxFit.contain,
+      child: ClipRect(
+        child: Align(
+          alignment: Alignment.center,
+          heightFactor: 0.41,
+          child: Image.asset(
+            'assets/images/DuitWise.png',
+            height: 80,
+            fit: BoxFit.contain,
+          ),
+        ),
       ),
     );
   }

@@ -14,6 +14,10 @@ class AuthPageLayout extends StatelessWidget {
     required this.mascotAsset,
     required this.children,
     this.topSpacing = 0,
+    this.mascotHeight = 197,
+    this.mascotHeightFactor = 0.49,
+    this.mascotBottomSpacing = 0,
+    this.mascotVerticalOffset = 0,
     super.key,
   });
 
@@ -26,6 +30,10 @@ class AuthPageLayout extends StatelessWidget {
   final String mascotAsset;
   final List<Widget> children;
   final double topSpacing;
+  final double mascotHeight;
+  final double mascotHeightFactor;
+  final double mascotBottomSpacing;
+  final double mascotVerticalOffset;
 
   @override
   Widget build(BuildContext context) {
@@ -61,20 +69,34 @@ class AuthPageLayout extends StatelessWidget {
                           characterSpacing: characterSpacing,
                         ),
                         const SizedBox(height: 10),
-                        Image.asset(
-                          'assets/images/DuitWise.png',
-                          width: 130,
-                          height: 50,
-                          fit: BoxFit.contain,
+                        ClipRect(
+                          child: Align(
+                            alignment: Alignment.center,
+                            heightFactor: 0.41,
+                            child: Image.asset(
+                              'assets/images/DuitWise.png',
+                              height: 150,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
-                        Image.asset(
-                          mascotAsset,
-                          width: 105,
-                          height: 95,
-                          fit: BoxFit.contain,
+                        Transform.translate(
+                          offset: Offset(0, mascotVerticalOffset),
+                          child: ClipRect(
+                            child: Align(
+                              alignment: Alignment.center,
+                              heightFactor: mascotHeightFactor,
+                              child: Image.asset(
+                                mascotAsset,
+                                height: mascotHeight,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 15),
+                        if (mascotBottomSpacing > 0)
+                          SizedBox(height: mascotBottomSpacing),
                         ...children,
                       ],
                     ),

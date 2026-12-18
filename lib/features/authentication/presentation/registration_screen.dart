@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -46,6 +47,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
     if (name.length < 2) {
       return 'Name must contain at least 2 characters';
+    }
+
+    if (name.length > 30) {
+      return 'Name must not exceed 30 characters';
     }
 
     return null;
@@ -136,6 +141,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       rotationAmount: 0.06,
       characterSpacing: 0.2,
       mascotAsset: 'assets/images/register_mascot.png',
+      mascotHeight: 135,
+      mascotHeightFactor: 1,
+      mascotBottomSpacing: 0,
+      mascotVerticalOffset: 1,
       children: [
         AuthFormField(
           controller: _nameController,
@@ -144,9 +153,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           enabled: !isLoading,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
+          inputFormatters: [LengthLimitingTextInputFormatter(30)],
+          maxLength: 30,
           validator: _validateName,
         ),
-        const SizedBox(height: 26),
+        const SizedBox(height: 6),
         AuthFormField(
           controller: _emailController,
           hintText: 'Email',
@@ -220,7 +231,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           progressSize: 18,
           onPressed: _submitRegistration,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 15),
         AuthNavigationLink(
           text: 'Already have an account? Sign In',
           onPressed: isLoading
