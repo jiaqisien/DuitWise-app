@@ -166,19 +166,22 @@ class _BudgetCard extends ConsumerWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 29,
-                      height: 29,
-                      decoration: const BoxDecoration(
-                        color: AppColours.paleYellow,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        budget.categoryId == null
-                            ? Icons.account_balance_wallet_outlined
-                            : Icons.category_outlined,
-                        color: AppColours.ink,
-                        size: 23,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Container(
+                        width: 29,
+                        height: 29,
+                        decoration: const BoxDecoration(
+                          color: AppColours.paleYellow,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          budget.categoryId == null
+                              ? Icons.account_balance_wallet_outlined
+                              : Icons.category_outlined,
+                          color: AppColours.ink,
+                          size: 23,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -186,25 +189,26 @@ class _BudgetCard extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          const SizedBox(width: 10),
                           Text(
                             budget.name,
                             softWrap: true,
                             style: const TextStyle(
                               fontFamily: 'Farsan',
                               color: AppColours.ink,
-                              fontSize: 22,
+                              fontSize: 20,
                               height: 1,
                               letterSpacing: 1,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 7),
                           Text(
                             categoryName,
                             softWrap: true,
                             style: const TextStyle(
                               fontFamily: 'Farsan',
                               color: AppColours.ink,
-                              fontSize: 18,
+                              fontSize: 17,
                               height: 1,
                               letterSpacing: 0.5,
                             ),
@@ -223,7 +227,7 @@ class _BudgetCard extends ConsumerWidget {
                   style: const TextStyle(
                     fontFamily: 'Farsan',
                     color: AppColours.ink,
-                    fontSize: 18,
+                    fontSize: 17,
                     height: 1,
                     letterSpacing: 0.4,
                   ),
@@ -240,7 +244,7 @@ class _BudgetCard extends ConsumerWidget {
                     style: TextStyle(
                       fontFamily: 'Farsan',
                       color: AppColours.ink,
-                      fontSize: 18,
+                      fontSize: 17,
                     ),
                   ),
                   data: (result) {
@@ -265,7 +269,11 @@ class _BudgetCard extends ConsumerWidget {
                                 amount: '$spent spent',
                                 maximumWidth: 140,
                                 alignment: Alignment.centerLeft,
-                                style: const TextStyle(color: AppColours.ink, fontSize: 20, letterSpacing: 0.4),
+                                style: const TextStyle(
+                                  color: AppColours.ink,
+                                  fontSize: 20,
+                                  letterSpacing: 0.4,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -274,7 +282,11 @@ class _BudgetCard extends ConsumerWidget {
                                 amount: 'of ${budget.limit.formatted}',
                                 maximumWidth: 140,
                                 alignment: Alignment.centerRight,
-                                style: const TextStyle(color: AppColours.ink, fontSize: 20, letterSpacing: 0.4),
+                                style: const TextStyle(
+                                  color: AppColours.ink,
+                                  fontSize: 20,
+                                  letterSpacing: 0.4,
+                                ),
                               ),
                             ),
                           ],
@@ -308,7 +320,7 @@ class _BudgetCard extends ConsumerWidget {
                               style: const TextStyle(
                                 fontFamily: 'Farsan',
                                 color: AppColours.ink,
-                                fontSize: 18,
+                                fontSize: 17,
                                 letterSpacing: 0.4,
                               ),
                             ),
@@ -407,27 +419,30 @@ class _EmptyBudgetView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 64,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No budgets yet',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Create a budget to monitor your spending.',
-              textAlign: TextAlign.center,
-            ),
-          ],
+      child: Transform.translate(
+        offset: const Offset(0, -35),
+        child: const Padding(
+          padding: EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 52,
+                color: AppColours.mutedText,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'No budgets yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColours.ink,
+                  fontSize: 20,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

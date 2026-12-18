@@ -179,29 +179,36 @@ class _ModeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 88,
-      height: 34,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColours.ink,
-          backgroundColor: selected
-              ? AppColours.signInYellow
-              : AppColours.white,
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          side: const BorderSide(color: AppColours.ink, width: 1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(19),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(19),
+        boxShadow: const [AppStyles.gentleShadow],
+      ),
+      child: SizedBox(
+        width: 88,
+        height: 34,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColours.ink,
+            backgroundColor: selected
+                ? AppColours.signInYellow
+                : AppColours.white,
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            side: const BorderSide(color: AppColours.ink, width: 1),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(19),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: 'Farsan',
+              fontSize: 20,
+              letterSpacing: 1,
+              height: 1,
+            ),
           ),
-          textStyle: const TextStyle(
-            fontFamily: 'Farsan',
-            fontSize: 18,
-            letterSpacing: 0.5,
-          ),
+          child: Text(text),
         ),
-        child: Text(text),
       ),
     );
   }
@@ -419,9 +426,9 @@ class _BalanceCard extends StatelessWidget {
                   maximumWidth: 280,
                   alignment: Alignment.center,
                   style: const TextStyle(
-                    color: AppColours.ink, 
-                    fontSize: 20, 
-                    letterSpacing: 0.5
+                    color: AppColours.ink,
+                    fontSize: 20,
+                    letterSpacing: 0.5,
                   ),
                 ),
               ],
@@ -505,11 +512,7 @@ class _BalanceAmount extends StatelessWidget {
             amount: value,
             maximumWidth: 130,
             alignment: Alignment.center,
-            style: TextStyle(
-              color: colour, 
-              fontSize: 20, 
-              letterSpacing: 0.5
-            ),
+            style: TextStyle(color: colour, fontSize: 20, letterSpacing: 0.5),
           ),
         ],
       ),
@@ -578,10 +581,7 @@ class _ExpenseBreakdownCard extends StatelessWidget {
                   'No expenses for this period',
                   textAlign: TextAlign.center,
                   softWrap: true,
-                  style: TextStyle(
-                    color: AppColours.mutedText, 
-                    fontSize: 20
-                  ),
+                  style: TextStyle(color: AppColours.mutedText, fontSize: 20),
                 ),
               ),
             )
@@ -654,7 +654,11 @@ class _CategoryBreakdownRow extends StatelessWidget {
                   amount: formatMoney(amountMinor),
                   maximumWidth: 110,
                   alignment: Alignment.centerRight,
-                  style: const TextStyle(color: AppColours.ink, fontSize: 20, letterSpacing: 0.3),
+                  style: const TextStyle(
+                    color: AppColours.ink,
+                    fontSize: 20,
+                    letterSpacing: 0.3,
+                  ),
                 ),
                 Text(
                   '${percentage.toStringAsFixed(1)}%',
@@ -779,7 +783,11 @@ class _SpendingTrendsCardState extends State<_SpendingTrendsCard> {
             amount: widget.formatMoney(selectedAmount),
             maximumWidth: 260,
             alignment: Alignment.centerLeft,
-            style: const TextStyle(color: AppColours.ink, fontSize: 25, letterSpacing: 0.5),
+            style: const TextStyle(
+              color: AppColours.ink,
+              fontSize: 25,
+              letterSpacing: 0.5,
+            ),
           ),
           const SizedBox(height: 2),
           Text(

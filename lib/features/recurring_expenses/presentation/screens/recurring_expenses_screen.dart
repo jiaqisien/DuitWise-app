@@ -67,7 +67,7 @@ class RecurringExpensesScreen extends ConsumerWidget {
               await ref.read(recurringExpensesProvider.future);
             },
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(33, 35, 22, 100),
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 100),
               itemCount: items.length,
               separatorBuilder: (context, index) {
                 return const SizedBox(height: 24);
@@ -202,7 +202,7 @@ class _RecurringExpenseCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontFamily: 'Farsan',
                                 color: AppColours.ink,
-                                fontSize: 16,
+                                fontSize: 17,
                                 height: 1,
                                 letterSpacing: 0.3,
                               ),
@@ -224,7 +224,7 @@ class _RecurringExpenseCard extends StatelessWidget {
                             style: const TextStyle(
                               fontFamily: 'Farsan',
                               color: AppColours.ink,
-                              fontSize: 16,
+                              fontSize: 17,
                               height: 1,
                               letterSpacing: 0.3,
                             ),
@@ -293,27 +293,30 @@ class _EmptyRecurringExpenseView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.event_repeat_outlined,
-              size: 64,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No recurring expenses yet',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Create a schedule for expenses that repeat regularly.',
-              textAlign: TextAlign.center,
-            ),
-          ],
+      child: Transform.translate(
+        offset: const Offset(0, -35),
+        child: const Padding(
+          padding: EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.event_repeat_outlined,
+                size: 52,
+                color: AppColours.mutedText,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'No recurring expenses yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColours.ink,
+                  fontSize: 20,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

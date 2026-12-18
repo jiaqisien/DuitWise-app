@@ -280,7 +280,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -298,7 +298,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -311,7 +311,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                             'All expense categories',
                             style: TextStyle(
                               fontFamily: 'Farsan',
-                              fontSize: 13,
+                              fontSize: 18,
                             ),
                           ),
                         ),
@@ -322,7 +322,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                               category.name,
                               style: const TextStyle(
                                 fontFamily: 'Farsan',
-                                fontSize: 13,
+                                fontSize: 18,
                               ),
                             ),
                           ),
@@ -355,7 +355,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -373,7 +373,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(
@@ -387,7 +387,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                 type.label,
                                 style: const TextStyle(
                                   fontFamily: 'Farsan',
-                                  fontSize: 13,
+                                  fontSize: 18,
                                 ),
                               ),
                             ),
@@ -433,7 +433,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.deleteRed,
-                        fontSize: 15,
+                        fontSize: 16,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -448,7 +448,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       style: const TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
-                        fontSize: 15,
+                        fontSize: 18,
                         letterSpacing: 0.5,
                       ),
                       decoration: AppStyles.formFieldDecoration(

@@ -57,9 +57,9 @@ class ReportDoughnutChart extends StatelessWidget {
                   maximumWidth: 76,
                   alignment: Alignment.center,
                   style: const TextStyle(
-                    color: AppColours.ink, 
-                    fontSize: 13, 
-                    letterSpacing: 0.3
+                    color: AppColours.ink,
+                    fontSize: 13,
+                    letterSpacing: 0.3,
                   ),
                 ),
               ],

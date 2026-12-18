@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
+import '../../../personal_transactions/domain/entities/personal_transaction.dart';
+import '../../../personal_transactions/presentation/icons/transaction_category_icons.dart';
 import '../../domain/entities/budget.dart';
 import '../extensions/budget_display_extensions.dart';
 import '../../../../app/router.dart';
@@ -15,6 +17,7 @@ import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 import '../../../../core/presentation/widgets/app_detail_row.dart';
+import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
 
 class BudgetDetailsScreen extends ConsumerWidget {
   const BudgetDetailsScreen({required this.budget, super.key});
@@ -75,34 +78,14 @@ class BudgetDetailsScreen extends ConsumerWidget {
   }
 
   Future<void> _deleteBudget(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppConfirmationDialog(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete budget?'),
-          content: const Text(
-            'This budget will be permanently removed. '
-            'Your personal transactions will not be deleted.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Keep'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+      title: 'Delete budget?',
+      message:
+          'This budget will be permanently removed. Your personal transactions will not be deleted.',
     );
 
-    if (confirmed != true || !context.mounted) {
+    if (!confirmed || !context.mounted) {
       return;
     }
 
@@ -154,6 +137,8 @@ class BudgetDetailsScreen extends ConsumerWidget {
             formattedStartDate: _formatDate(budget.startAt),
             formattedEndDate: _formatDate(budget.endAt),
           ),
+          const SizedBox(height: 20),
+          _RelatedExpensesSection(budget: budget),
           const SizedBox(height: 34),
           FilledButton.icon(
             onPressed: isChangingStatus ? null : () => _editBudget(context),
@@ -496,6 +481,241 @@ class _BudgetInformationCard extends ConsumerWidget {
             value: '${budget.alertThresholdPercentage}%',
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RelatedExpensesSection extends ConsumerWidget {
+  const _RelatedExpensesSection({required this.budget});
+
+  final Budget budget;
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$day/$month/${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final relatedExpenses = ref.watch(budgetTransactionsProvider(budget));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        relatedExpenses.when(
+          loading: () => const _RelatedExpensesHeading(),
+          error: (error, stackTrace) => const _RelatedExpensesHeading(),
+          data: (expenses) => _RelatedExpensesHeading(count: expenses.length),
+        ),
+        const SizedBox(height: 10),
+        relatedExpenses.when(
+          loading: () =>
+              const _RelatedExpensesMessage(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => const _RelatedExpensesMessage(
+            child: Text(
+              'Unable to load the related expenses.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.ink,
+                fontSize: 18,
+              ),
+            ),
+          ),
+          data: (expenses) {
+            if (expenses.isEmpty) {
+              return const _RelatedExpensesMessage(
+                child: Text(
+                  'No expenses found for this budget.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Farsan',
+                    color: AppColours.mutedText,
+                    fontSize: 18,
+                  ),
+                ),
+              );
+            }
+
+            return Column(
+              children: [
+                for (var index = 0; index < expenses.length; index++) ...[
+                  _RelatedExpenseCard(
+                    transaction: expenses[index],
+                    formattedDate: _formatDate(expenses[index].occurredAt),
+                  ),
+                  if (index != expenses.length - 1) const SizedBox(height: 10),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _RelatedExpensesHeading extends StatelessWidget {
+  const _RelatedExpensesHeading({this.count});
+
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'Related expenses',
+            style: TextStyle(
+              fontFamily: 'Farsan',
+              color: AppColours.ink,
+              fontSize: 22,
+              height: 1,
+              letterSpacing: 0.7,
+            ),
+          ),
+        ),
+        if (count != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Text(
+              '$count',
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.mutedText,
+                fontSize: 19,
+                height: 1,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RelatedExpensesMessage extends StatelessWidget {
+  const _RelatedExpensesMessage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 90),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      alignment: Alignment.center,
+      decoration: AppStyles.outlinedSurface(
+        color: AppColours.white,
+        radius: 19,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _RelatedExpenseCard extends StatelessWidget {
+  const _RelatedExpenseCard({
+    required this.transaction,
+    required this.formattedDate,
+  });
+
+  final PersonalTransaction transaction;
+  final String formattedDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final categoryName = PredefinedTransactionCategories.nameFor(
+      transaction.categoryId,
+    );
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(19),
+      onTap: () {
+        context.push(AppRoutes.personalTransactionDetails, extra: transaction);
+      },
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 76),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: AppStyles.outlinedSurface(
+          color: AppColours.white,
+          radius: 19,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColours.coral.withValues(alpha: 0.25),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                TransactionCategoryIcons.forCategory(transaction.categoryId),
+                color: AppColours.deleteRed,
+                size: 19,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    categoryName,
+                    softWrap: true,
+                    style: const TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.ink,
+                      fontSize: 20,
+                      height: 1,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.calendar_month_outlined,
+                        color: AppColours.mutedText,
+                        size: 15,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        formattedDate,
+                        style: const TextStyle(
+                          fontFamily: 'Farsan',
+                          color: AppColours.mutedText,
+                          fontSize: 17,
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ResponsiveAmountText(
+              amount: transaction.amount.formatted,
+              maximumWidth: 115,
+              alignment: Alignment.centerRight,
+              style: const TextStyle(
+                fontFamily: 'Farsan',
+                color: AppColours.deleteRed,
+                fontSize: 20,
+                height: 1,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: AppColours.ink, size: 20),
+          ],
+        ),
       ),
     );
   }

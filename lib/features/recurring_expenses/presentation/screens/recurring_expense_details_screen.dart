@@ -14,6 +14,7 @@ import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 import '../../../../core/presentation/widgets/app_detail_row.dart';
+import '../../../../core/presentation/widgets/app_confirmation_dialog.dart';
 
 class RecurringExpenseDetailsScreen extends ConsumerWidget {
   const RecurringExpenseDetailsScreen({
@@ -87,29 +88,13 @@ class RecurringExpenseDetailsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppConfirmationDialog(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete recurring expense?'),
-          content: const Text(
-            'This recurring expense schedule will be permanently removed.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Keep'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+      title: 'Delete recurring expense?',
+      message: 'This recurring expense schedule will be permanently removed.',
     );
 
-    if (confirmed != true || !context.mounted) {
+    if (!confirmed || !context.mounted) {
       return;
     }
 
