@@ -205,16 +205,33 @@ class _AddPersonalTransactionScreenState
     final applySuggestion = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
+        final screenHeight = MediaQuery.sizeOf(dialogContext).height;
+        final bottomInset = MediaQuery.viewInsetsOf(dialogContext).bottom;
+        final isShortScreen = screenHeight < 500;
+
         return Dialog(
           backgroundColor: AppColours.paleYellow,
+          clipBehavior: Clip.antiAlias,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 16,
+          ),
           shape: RoundedRectangleBorder(
             side: const BorderSide(color: AppColours.ink, width: 1),
             borderRadius: BorderRadius.circular(19),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
+            constraints: BoxConstraints(
+              maxWidth: 340,
+              maxHeight: screenHeight - bottomInset - 32,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                22,
+                isShortScreen ? 8 : 14,
+                22,
+                isShortScreen ? 28 : 34,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,14 +241,17 @@ class _AddPersonalTransactionScreenState
                     child: IconButton(
                       onPressed: () => Navigator.of(dialogContext).pop(false),
                       tooltip: 'Close',
-                      icon: const Icon(
+                      visualDensity: isShortScreen
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
+                      icon: Icon(
                         Icons.close,
                         color: AppColours.ink,
-                        size: 28,
+                        size: isShortScreen ? 24 : 28,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: isShortScreen ? 2 : 4),
                   const Text(
                     'Category suggestion',
                     style: TextStyle(
@@ -241,7 +261,7 @@ class _AddPersonalTransactionScreenState
                       letterSpacing: 0.75,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: isShortScreen ? 8 : 14),
                   Row(
                     children: [
                       Icon(
@@ -266,7 +286,7 @@ class _AddPersonalTransactionScreenState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: isShortScreen ? 6 : 10),
                   Text(
                     suggestion.reason,
                     softWrap: true,
@@ -278,13 +298,13 @@ class _AddPersonalTransactionScreenState
                       height: 1.25,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  SizedBox(height: isShortScreen ? 10 : 22),
                   OutlinedButton(
                     onPressed: () => Navigator.of(dialogContext).pop(false),
                     style: AppStyles.primaryActionButton,
                     child: const Text('Keep current'),
                   ),
-                  const SizedBox(height: 15),
+                  SizedBox(height: isShortScreen ? 8 : 15),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(dialogContext).pop(true),
                     style: AppStyles.neutralActionButton,
@@ -569,58 +589,67 @@ class _AddPersonalTransactionScreenState
                 ),
               ),
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 13),
+            Container(
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColours.white,
+                border: Border.all(color: AppColours.ink, width: 1),
+                borderRadius: BorderRadius.circular(19),
+                boxShadow: const [AppStyles.gentleShadow],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _TransactionTypeOption(
+                        label: 'Income',
+                        selected: _type == PersonalTransactionType.income,
+                        onTap: isSaving
+                            ? null
+                            : () {
+                                _changeTransactionType(
+                                  PersonalTransactionType.income,
+                                );
+                              },
+                      ),
+                    ),
+                    Container(width: 1, color: AppColours.ink),
+                    Expanded(
+                      child: _TransactionTypeOption(
+                        label: 'Expense',
+                        selected: _type == PersonalTransactionType.expense,
+                        onTap: isSaving
+                            ? null
+                            : () {
+                                _changeTransactionType(
+                                  PersonalTransactionType.expense,
+                                );
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
             ReceiptFormPanel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: AppColours.white,
-                      border: Border.all(color: AppColours.ink, width: 1),
-                      borderRadius: BorderRadius.circular(19),
-                      boxShadow: const [AppStyles.gentleShadow],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _TransactionTypeOption(
-                              label: 'Income',
-                              selected: _type == PersonalTransactionType.income,
-                              onTap: isSaving
-                                  ? null
-                                  : () {
-                                      _changeTransactionType(
-                                        PersonalTransactionType.income,
-                                      );
-                                    },
-                            ),
-                          ),
-                          Container(width: 1, color: AppColours.ink),
-                          Expanded(
-                            child: _TransactionTypeOption(
-                              label: 'Expense',
-                              selected:
-                                  _type == PersonalTransactionType.expense,
-                              onTap: isSaving
-                                  ? null
-                                  : () {
-                                      _changeTransactionType(
-                                        PersonalTransactionType.expense,
-                                      );
-                                    },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 36),
                   if (_type == PersonalTransactionType.expense &&
                       _receiptDetails == null) ...[
+                    const Text(
+                      '1. Receipt details (optional)',
+                      style: TextStyle(
+                        color: AppColours.ink,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 13),
                     if (!_isEditing) ...[
                       OutlinedButton.icon(
                         onPressed: isSaving ? null : _openReceiptScanner,
@@ -637,12 +666,13 @@ class _AddPersonalTransactionScreenState
                       onPressed: isSaving ? null : _openManualItemEntry,
                       style: AppStyles.primaryActionButton,
                       icon: const Icon(Icons.format_list_bulleted, size: 17),
-                      label: const Text('Add item details'),
+                      label: const Text('Enter receipt items manually'),
                     ),
                     const SizedBox(height: 30),
                   ],
                   if (_receiptDetails != null) ...[
                     ReceiptBreakdownCard(
+                      title: '1. Receipt details (optional)',
                       merchantName: _receiptDetails!.merchantName,
                       items: _receiptDetails!.items
                           .map((item) {
@@ -666,6 +696,18 @@ class _AddPersonalTransactionScreenState
                     ),
                     const SizedBox(height: 20),
                   ],
+                  Text(
+                    _type == PersonalTransactionType.expense
+                        ? '2. Expense information'
+                        : 'Income information',
+                    style: const TextStyle(
+                      color: AppColours.ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   AppFormFieldShadow(
                     child: TextFormField(
                       controller: _amountController,
@@ -877,6 +919,7 @@ class _TransactionTypeOption extends StatelessWidget {
             style: TextStyle(
               color: onTap == null ? AppColours.mutedText : AppColours.ink,
               fontSize: 18,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               letterSpacing: 0.75,
             ),
           ),

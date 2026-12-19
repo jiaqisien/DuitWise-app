@@ -139,17 +139,32 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.initialItem != null;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isShortScreen = screenHeight < 500;
 
     return Dialog(
       backgroundColor: AppColours.paleYellow,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340, maxHeight: 620),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
+        constraints: BoxConstraints(
+          maxWidth: 340,
+          maxHeight: (screenHeight - bottomInset - 32)
+              .clamp(0.0, 620.0)
+              .toDouble(),
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            22,
+            isShortScreen ? 8 : 14,
+            22,
+            isShortScreen ? 28 : 34,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
@@ -161,14 +176,17 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
                   child: IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     tooltip: 'Close',
-                    icon: const Icon(
+                    visualDensity: isShortScreen
+                        ? VisualDensity.compact
+                        : VisualDensity.standard,
+                    icon: Icon(
                       Icons.close,
                       color: AppColours.ink,
-                      size: 28,
+                      size: isShortScreen ? 24 : 28,
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: isShortScreen ? 2 : 4),
                 Text(
                   isEditing ? 'Edit receipt item' : 'Add receipt item',
                   style: const TextStyle(
@@ -178,93 +196,89 @@ class _ReceiptLineItemDialogState extends State<ReceiptLineItemDialog> {
                     letterSpacing: 0.75,
                   ),
                 ),
-                const SizedBox(height: 22),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppFormFieldShadow(
-                          child: TextFormField(
-                            controller: _nameController,
-                            style: _fieldTextStyle,
-                            decoration: AppStyles.formFieldDecoration(
-                              labelText: 'Item name',
-                            ),
-                            validator: _validateName,
-                          ),
+                SizedBox(height: isShortScreen ? 10 : 22),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppFormFieldShadow(
+                      child: TextFormField(
+                        controller: _nameController,
+                        style: _fieldTextStyle,
+                        decoration: AppStyles.formFieldDecoration(
+                          labelText: 'Item name',
                         ),
-                        const SizedBox(height: 26),
-                        AppFormFieldShadow(
-                          child: TextFormField(
-                            controller: _quantityController,
-                            style: _fieldTextStyle,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            decoration: AppStyles.formFieldDecoration(
-                              labelText: 'Quantity',
-                            ),
-                            validator: _validateQuantity,
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        AppFormFieldShadow(
-                          child: TextFormField(
-                            controller: _unitAmountController,
-                            style: _fieldTextStyle,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d{0,2}'),
-                              ),
-                            ],
-                            decoration: AppStyles.formFieldDecoration(
-                              labelText: 'Unit amount',
-                              prefixText: 'RM ',
-                            ),
-                            validator: _validateUnitAmount,
-                          ),
-                        ),
-                        const SizedBox(height: 26),
-                        AppFormFieldShadow(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _categoryId,
-                            isExpanded: true,
-                            menuMaxHeight: 220,
-                            style: _fieldTextStyle,
-                            decoration: AppStyles.formFieldDecoration(
-                              labelText: 'Category',
-                            ),
-                            items: PredefinedTransactionCategories.expenses.map(
-                              (category) {
-                                return DropdownMenuItem<String>(
-                                  value: category.id,
-                                  child: Text(
-                                    category.name,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: _fieldTextStyle,
-                                  ),
-                                );
-                              },
-                            ).toList(),
-                            onChanged: (categoryId) {
-                              if (categoryId != null) {
-                                setState(() {
-                                  _categoryId = categoryId;
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                      ],
+                        validator: _validateName,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 26),
+                    AppFormFieldShadow(
+                      child: TextFormField(
+                        controller: _quantityController,
+                        style: _fieldTextStyle,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: AppStyles.formFieldDecoration(
+                          labelText: 'Quantity',
+                        ),
+                        validator: _validateQuantity,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    AppFormFieldShadow(
+                      child: TextFormField(
+                        controller: _unitAmountController,
+                        style: _fieldTextStyle,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d{0,2}'),
+                          ),
+                        ],
+                        decoration: AppStyles.formFieldDecoration(
+                          labelText: 'Unit amount',
+                          prefixText: 'RM ',
+                        ),
+                        validator: _validateUnitAmount,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    AppFormFieldShadow(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _categoryId,
+                        isExpanded: true,
+                        menuMaxHeight: 220,
+                        style: _fieldTextStyle,
+                        decoration: AppStyles.formFieldDecoration(
+                          labelText: 'Category',
+                        ),
+                        items: PredefinedTransactionCategories.expenses.map((
+                          category,
+                        ) {
+                          return DropdownMenuItem<String>(
+                            value: category.id,
+                            child: Text(
+                              category.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: _fieldTextStyle,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (categoryId) {
+                          if (categoryId != null) {
+                            setState(() {
+                              _categoryId = categoryId;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 24),
+                SizedBox(height: isShortScreen ? 10 : 24),
                 OutlinedButton.icon(
                   onPressed: _saveItem,
                   style: AppStyles.primaryActionButton,

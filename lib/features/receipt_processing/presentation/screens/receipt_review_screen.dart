@@ -112,10 +112,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
   }
 
   int get _totalMinor {
-    return _subtotalMinor -
-        _discountMinor +
-        _taxMinor +
-        _serviceChargeMinor;
+    return _subtotalMinor - _discountMinor + _taxMinor + _serviceChargeMinor;
   }
 
   String? _validateMerchant(String? value) {
@@ -227,6 +224,12 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
         builder: (dialogContext) {
           return AlertDialog(
             backgroundColor: AppColours.paleYellow,
+            clipBehavior: Clip.antiAlias,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 16,
+            ),
+            scrollable: true,
             shape: RoundedRectangleBorder(
               side: const BorderSide(color: AppColours.ink, width: 1),
               borderRadius: BorderRadius.circular(19),
@@ -241,13 +244,16 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
             ),
             content: SizedBox(
               width: 320,
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: errors.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  return Text('• ${errors[index]}', style: _fieldTextStyle);
-                },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var index = 0; index < errors.length; index++) ...[
+                    Text('• ${errors[index]}', style: _fieldTextStyle),
+                    if (index != errors.length - 1)
+                      const SizedBox(height: 8),
+                  ],
+                ],
               ),
             ),
             actions: [
@@ -278,7 +284,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
         : _formatDate(_transactionDate!);
 
     return AppPageScaffold(
-      title: 'Expense details',
+      title: 'Receipt item details',
       onBack: () => Navigator.of(context).pop(),
       child: Form(
         key: _formKey,
@@ -412,6 +418,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                   _AmountRow(
                     label: 'Subtotal',
                     value: _formatMoney(_subtotalMinor),
+                    emphasised: true,
                   ),
                   const SizedBox(height: 20),
                   AppFormFieldShadow(
@@ -498,7 +505,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                     onPressed: _confirmReceipt,
                     style: AppStyles.primaryActionButton,
                     icon: const Icon(Icons.check, size: 17),
-                    label: const Text('Save item details'),
+                    label: const Text('Apply item details'),
                   ),
                   const SizedBox(height: 26),
                 ],

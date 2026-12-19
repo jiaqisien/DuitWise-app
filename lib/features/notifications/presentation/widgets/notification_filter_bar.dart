@@ -82,8 +82,11 @@ class _FilterPill extends StatelessWidget {
                   ),
                   child: Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
+                      fontWeight: selected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       letterSpacing: 1,
                       height: 1,
                       color: AppColours.ink,

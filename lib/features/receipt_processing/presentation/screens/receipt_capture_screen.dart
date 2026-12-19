@@ -38,16 +38,33 @@ class ReceiptCaptureScreen extends ConsumerWidget {
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) {
+        final screenHeight = MediaQuery.sizeOf(dialogContext).height;
+        final bottomInset = MediaQuery.viewInsetsOf(dialogContext).bottom;
+        final isShortScreen = screenHeight < 500;
+
         return Dialog(
           backgroundColor: AppColours.paleYellow,
+          clipBehavior: Clip.antiAlias,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 16,
+          ),
           shape: RoundedRectangleBorder(
             side: const BorderSide(color: AppColours.ink, width: 1),
             borderRadius: BorderRadius.circular(19),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 34),
+            constraints: BoxConstraints(
+              maxWidth: 340,
+              maxHeight: screenHeight - bottomInset - 32,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                22,
+                isShortScreen ? 8 : 14,
+                22,
+                isShortScreen ? 28 : 34,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -56,19 +73,22 @@ class ReceiptCaptureScreen extends ConsumerWidget {
                     child: IconButton(
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       tooltip: 'Close',
-                      icon: const Icon(
+                      visualDensity: isShortScreen
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
+                      icon: Icon(
                         Icons.close,
                         color: AppColours.ink,
-                        size: 28,
+                        size: isShortScreen ? 24 : 28,
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.warning_amber_rounded,
                     color: AppColours.coral,
-                    size: 32,
+                    size: isShortScreen ? 28 : 32,
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: isShortScreen ? 4 : 6),
                   const Text(
                     'Oops! Scan unsuccessful',
                     textAlign: TextAlign.center,
@@ -78,7 +98,7 @@ class ReceiptCaptureScreen extends ConsumerWidget {
                       letterSpacing: 0.75,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: isShortScreen ? 8 : 12),
                   const Text(
                     'You can still add your expense manually',
                     textAlign: TextAlign.center,
@@ -88,7 +108,7 @@ class ReceiptCaptureScreen extends ConsumerWidget {
                       letterSpacing: 0.5,
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  SizedBox(height: isShortScreen ? 12 : 26),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -103,7 +123,7 @@ class ReceiptCaptureScreen extends ConsumerWidget {
                       label: const Text('Enter total amount'),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: isShortScreen ? 8 : 16),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
