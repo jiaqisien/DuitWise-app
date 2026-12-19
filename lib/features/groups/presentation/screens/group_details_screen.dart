@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../app/app_colours.dart';
 import '../../../../app/app_styles.dart';
+import '../../../../app/router.dart';
 import '../../../../core/presentation/widgets/app_page_scaffold.dart';
 import '../../application/group_controller.dart';
 import '../../application/group_providers.dart';
@@ -22,8 +23,10 @@ import '../../domain/entities/group_invitation.dart';
 import '../../domain/entities/group_guest.dart';
 import 'group_expenses_screen.dart';
 import '../../../../core/domain/value_objects/money.dart';
+import '../../../../core/presentation/widgets/responsive_amount_text.dart';
 import '../../application/group_balance_providers.dart';
 import '../../domain/entities/group_participant_balance.dart';
+import 'group_expense_details_screen.dart';
 
 enum _GroupMenuAction { archive }
 
@@ -326,8 +329,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(33, 20, 20, 24),
                     children: [
                       _GroupBalanceSummaryCard(
-                        groupId: group.id,
-                        currency: group.defaultCurrency,
+                        group: group,
                       ),
                     ],
                   ),
@@ -464,12 +466,14 @@ class _GroupExpensesCard extends StatelessWidget {
 
 class _GroupBalanceSummaryCard extends ConsumerWidget {
   const _GroupBalanceSummaryCard({
-    required this.groupId,
-    required this.currency,
+    required this.group,
   });
 
-  final String groupId;
-  final String currency;
+  final ExpenseGroup group;
+
+  String get groupId => group.id;
+
+  String get currency => group.defaultCurrency;
 
   String _participantName(
     List<GroupMember> members,
@@ -489,6 +493,29 @@ class _GroupBalanceSummaryCard extends ConsumerWidget {
     }
 
     return 'Group participant';
+  }
+
+  Future<void> _showBalanceDetails({
+    required BuildContext context,
+    required GroupParticipantBalance balance,
+    required String participantName,
+    required List<GroupMember> members,
+    required List<GroupGuest> guests,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return _GroupBalanceDetailsSheet(
+          group: group,
+          balance: balance,
+          participantName: participantName,
+          members: members,
+          guests: guests,
+        );
+      },
+    );
   }
 
   @override
@@ -604,6 +631,19 @@ class _GroupBalanceSummaryCard extends ConsumerWidget {
                         guests,
                         balances[index].participantId,
                       ),
+                      onViewDetails: () {
+                        _showBalanceDetails(
+                          context: context,
+                          balance: balances[index],
+                          participantName: _participantName(
+                            members,
+                            guests,
+                            balances[index].participantId,
+                          ),
+                          members: members,
+                          guests: guests,
+                        );
+                      },
                     ),
                   ],
                 ],
@@ -621,11 +661,13 @@ class _GroupBalanceRow extends StatelessWidget {
     required this.balance,
     required this.currency,
     required this.participantName,
+    required this.onViewDetails,
   });
 
   final GroupParticipantBalance balance;
   final String currency;
   final String participantName;
+  final VoidCallback onViewDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -699,7 +741,369 @@ class _GroupBalanceRow extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: OutlinedButton.icon(
+              onPressed: onViewDetails,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColours.ink,
+                backgroundColor: AppColours.signInYellow,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                side: const BorderSide(color: AppColours.ink, width: 1),
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined, size: 15),
+              label: const Text(
+                'Details',
+                style: TextStyle(
+                  fontFamily: 'Farsan',
+                  fontSize: 15,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _GroupBalanceDetailsSheet extends ConsumerWidget {
+  const _GroupBalanceDetailsSheet({
+    required this.group,
+    required this.balance,
+    required this.participantName,
+    required this.members,
+    required this.guests,
+  });
+
+  final ExpenseGroup group;
+  final GroupParticipantBalance balance;
+  final String participantName;
+  final List<GroupMember> members;
+  final List<GroupGuest> guests;
+
+  String _participantName(String participantId) {
+    for (final member in members) {
+      if (member.userId == participantId) {
+        return member.displayNameSnapshot;
+      }
+    }
+
+    for (final guest in guests) {
+      if (guest.guestId == participantId) {
+        return '${guest.displayName} (Guest)';
+      }
+    }
+
+    return 'Group participant';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reference = (
+      groupId: group.id,
+      participantId: balance.participantId,
+    );
+
+    final breakdownValue = ref.watch(groupBalanceBreakdownProvider(reference));
+
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.82,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColours.background,
+            border: Border(
+              top: BorderSide(color: AppColours.ink, width: 1),
+            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColours.progressTrack,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 10, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Balance details',
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.ink,
+                              fontSize: 25,
+                              height: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            participantName,
+                            style: const TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.mutedText,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close, color: AppColours.ink),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, thickness: 1, color: AppColours.ink),
+              Expanded(
+                child: breakdownValue.when(
+                  loading: () => const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColours.signInYellow,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                  error: (error, stackTrace) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Unable to load the balance details.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'Farsan',
+                                color: AppColours.deleteRed,
+                                fontSize: 19,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              onPressed: () {
+                                ref.invalidate(
+                                  groupBalanceBreakdownProvider(reference),
+                                );
+                              },
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  data: (items) {
+                    if (items.isEmpty) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'No outstanding expense details found.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: AppColours.mutedText,
+                              fontSize: 18,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+
+                        return _BalanceBreakdownTile(
+                          item: item,
+                          currency: group.defaultCurrency,
+                          counterpartyName: _participantName(
+                            item.counterpartyId,
+                          ),
+                          onOpenExpense: () {
+                            final router = GoRouter.of(context);
+                            Navigator.of(context).pop();
+                            router.push(
+                              AppRoutes.groupExpenseDetails,
+                              extra: GroupExpenseDetailsArguments(
+                                group: group,
+                                expenseId: item.expense.id,
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BalanceBreakdownTile extends StatelessWidget {
+  const _BalanceBreakdownTile({
+    required this.item,
+    required this.currency,
+    required this.counterpartyName,
+    required this.onOpenExpense,
+  });
+
+  final GroupBalanceBreakdownItem item;
+  final String currency;
+  final String counterpartyName;
+  final VoidCallback onOpenExpense;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOwed = item.type == GroupBalanceBreakdownType.owes;
+
+    final outstanding = Money(
+      minorUnits: item.allocation.outstandingMinor,
+      currency: currency,
+    ).formatted;
+
+    final relationship = isOwed
+        ? 'Owes $counterpartyName'
+        : 'To receive from $counterpartyName';
+
+    final relationshipColour = isOwed
+        ? AppColours.deleteRed
+        : AppColours.activeGreen;
+
+    final relationshipIcon = isOwed ? Icons.north_east : Icons.south_west;
+
+    final expenseDate = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(item.expense.occurredAt);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onOpenExpense,
+        borderRadius: BorderRadius.circular(AppStyles.cardRadius),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          decoration: BoxDecoration(
+            color: AppColours.white,
+            border: Border.all(color: AppColours.ink, width: 1),
+            borderRadius: BorderRadius.circular(AppStyles.cardRadius),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.expense.title,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.ink,
+                        fontSize: 19,
+                        height: 1,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      expenseDate,
+                      style: const TextStyle(
+                        fontFamily: 'Farsan',
+                        color: AppColours.mutedText,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Icon(
+                          relationshipIcon,
+                          color: relationshipColour,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            relationship,
+                            style: TextStyle(
+                              fontFamily: 'Farsan',
+                              color: relationshipColour,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    'Remaining',
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: AppColours.mutedText,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  ResponsiveAmountText(
+                    amount: outstanding,
+                    maximumWidth: 105,
+                    style: TextStyle(
+                      fontFamily: 'Farsan',
+                      color: relationshipColour,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 3),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColours.ink,
+                size: 22,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1039,7 +1443,7 @@ class _GroupGuestsCard extends ConsumerWidget {
                 ? const Padding(
                     padding: EdgeInsets.all(22),
                     child: Text(
-                      'No guest participants added.',
+                      'No temporary users added.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Farsan',
@@ -1262,16 +1666,24 @@ class _LinkGuestDialogState extends ConsumerState<_LinkGuestDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
       backgroundColor: AppColours.paleYellow,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+        constraints: BoxConstraints(
+          maxWidth: 340,
+          maxHeight: screenHeight - bottomInset - 32,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1484,16 +1896,24 @@ class _CreateGuestDialogState extends ConsumerState<_CreateGuestDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
       backgroundColor: AppColours.paleYellow,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+        constraints: BoxConstraints(
+          maxWidth: 340,
+          maxHeight: screenHeight - bottomInset - 32,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 28),
           child: Form(
             key: _formKey,
             child: Column(
@@ -2074,6 +2494,8 @@ class _CreateInvitationDialogState
     final isCreating = invitationState.isLoading;
     final invitation = _createdInvitation;
     final canLeave = invitation == null || _hasCopiedCode;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return PopScope(
       canPop: canLeave,
@@ -2084,14 +2506,19 @@ class _CreateInvitationDialogState
       },
       child: Dialog(
         backgroundColor: AppColours.paleYellow,
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(
           side: const BorderSide(color: AppColours.ink, width: 1),
           borderRadius: BorderRadius.circular(19),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+          constraints: BoxConstraints(
+            maxWidth: 340,
+            maxHeight: screenHeight - bottomInset - 32,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 17, 22, 28),
             child: invitation == null
                 ? _buildSettings(isCreating)
                 : _buildCreatedInvitation(invitation),

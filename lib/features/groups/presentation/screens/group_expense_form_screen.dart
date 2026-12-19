@@ -827,7 +827,7 @@ class _GroupExpenseFormScreenState
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Text(
-                      'Expense details',
+                      '1. Receipt details (optional)',
                       style: TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
@@ -853,7 +853,7 @@ class _GroupExpenseFormScreenState
                       onPressed: isSaving ? null : _openManualItemEntry,
                       style: AppStyles.primaryActionButton,
                       icon: const Icon(Icons.format_list_bulleted, size: 17),
-                      label: const Text('Add item details'),
+                      label: const Text('Enter receipt items manually'),
                     ),
                     const SizedBox(height: 30),
                   ] else ...[
@@ -894,7 +894,7 @@ class _GroupExpenseFormScreenState
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Text(
-                      'Expense details',
+                      '2. Expense information',
                       style: TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,
@@ -1092,7 +1092,7 @@ class _GroupExpenseFormScreenState
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Text(
-                      'Split details',
+                      '3. Split expense',
                       style: TextStyle(
                         fontFamily: 'Farsan',
                         color: AppColours.ink,

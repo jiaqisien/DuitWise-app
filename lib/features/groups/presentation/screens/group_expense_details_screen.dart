@@ -1043,18 +1043,31 @@ class _AllocationRow extends StatelessWidget {
                   ),
                 ),
                 if (onRecordPayment != null) ...[
-                  const SizedBox(height: 5),
-                  TextButton(
+                  const SizedBox(height: 9),
+                  FilledButton.icon(
                     onPressed: onRecordPayment,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColours.activeGreen,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 28),
+                    style: FilledButton.styleFrom(
+                      foregroundColor: AppColours.ink,
+                      backgroundColor: AppColours.healthyGreen,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      minimumSize: const Size(0, 32),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      side: const BorderSide(color: AppColours.ink, width: 1),
+                      shape: const StadiumBorder(),
+                      elevation: 2,
+                      shadowColor: const Color(0x40000000),
                     ),
-                    child: const Text(
+                    icon: const Icon(Icons.payments_outlined, size: 16),
+                    label: const Text(
                       'Record payment',
-                      style: TextStyle(fontFamily: 'Farsan', fontSize: 15),
+                      style: TextStyle(
+                        fontFamily: 'Farsan',
+                        fontSize: 16,
+                        letterSpacing: 0.4,
+                      ),
                     ),
                   ),
                 ],

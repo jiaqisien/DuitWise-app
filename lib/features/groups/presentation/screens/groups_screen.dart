@@ -528,6 +528,8 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
     final controllerState = ref.watch(groupControllerProvider);
 
     final isCreating = controllerState.isLoading;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     if (controllerState.hasError) {
       debugPrint('Create group error: ${controllerState.error}');
@@ -540,14 +542,19 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
 
     return Dialog(
       backgroundColor: AppColours.paleYellow,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+        constraints: BoxConstraints(
+          maxWidth: 340,
+          maxHeight: screenHeight - bottomInset - 32,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -712,6 +719,8 @@ class _JoinGroupDialogState extends ConsumerState<_JoinGroupDialog> {
     final invitationState = ref.watch(groupInvitationControllerProvider);
 
     final isJoining = invitationState.isLoading;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     if (invitationState.hasError) {
       debugPrint('Join group error: ${invitationState.error}');
@@ -724,14 +733,19 @@ class _JoinGroupDialogState extends ConsumerState<_JoinGroupDialog> {
 
     return Dialog(
       backgroundColor: AppColours.paleYellow,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: AppColours.ink, width: 1),
         borderRadius: BorderRadius.circular(19),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+        constraints: BoxConstraints(
+          maxWidth: 340,
+          maxHeight: screenHeight - bottomInset - 32,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 17, 22, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
