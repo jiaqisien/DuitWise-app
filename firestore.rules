@@ -647,56 +647,6 @@ service cloud.firestore {
       ).data.status == 'active';
     }
 
-    function isActiveGroupGuest(groupId, guestId) {
-      return exists(
-        /databases/$(database)/documents/groups/$(groupId)/guests/$(guestId)
-      )
-      && get(
-        /databases/$(database)/documents/groups/$(groupId)/guests/$(guestId)
-      ).data.active == true;
-    }
-
-    function isValidGroupParticipant(groupId, participantId) {
-      return isActiveGroupUser(groupId, participantId)
-        || isActiveGroupGuest(groupId, participantId);
-    }
-
-    function hasValidGroupGuestFields(groupId, guestId) {
-      return request.resource.data.keys().hasOnly([
-          'guestId',
-          'groupId',
-          'displayName',
-          'createdBy',
-          'active',
-          'linkedUserId',
-          'linkedAt',
-          'createdAt',
-          'updatedAt'
-        ])
-        && request.resource.data.keys().hasAll([
-          'guestId',
-          'groupId',
-          'displayName',
-          'createdBy',
-          'active',
-          'linkedUserId',
-          'linkedAt',
-          'createdAt',
-          'updatedAt'
-        ])
-        && request.resource.data.guestId == guestId
-        && request.resource.data.groupId == groupId
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() > 0
-        && request.resource.data.displayName.size() <= 100
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.active == true
-        && request.resource.data.linkedUserId == null
-        && request.resource.data.linkedAt == null
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-    }
-
     function hasValidGroupExpenseFields(groupId, expenseId) {
       return request.resource.data.keys().hasOnly([
           'expenseId',
@@ -1221,8 +1171,8 @@ service cloud.firestore {
       match /guests/{guestId} {
         allow read: if isActiveGroupMember(groupId);
 
-        allow create: if isActiveGroupMember(groupId)
-          && hasValidGroupGuestFields(groupId, guestId);
+        // Guest creation is handled by the createGroupGuest callable function.
+        allow create: if false;
 
         allow update: if isGroupOwner(groupId)
           && resource.data.active == true
@@ -1309,7 +1259,6 @@ service cloud.firestore {
               expenseId,
               userId
             )
-            && isValidGroupParticipant(groupId, userId)
             && getAfter(
               /databases/$(database)/documents/groups/$(groupId)/expenses/$(expenseId)
             ).data.participantIds.hasAny([userId])

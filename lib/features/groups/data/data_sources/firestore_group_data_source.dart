@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../domain/entities/expense_group.dart';
 import '../../domain/entities/group_guest.dart';
@@ -8,9 +9,10 @@ import '../mappers/group_guest_mapper.dart';
 import '../mappers/group_member_mapper.dart';
 
 class FirestoreGroupDataSource {
-  FirestoreGroupDataSource(this._firestore);
+  FirestoreGroupDataSource(this._firestore, this._functions);
 
   final FirebaseFirestore _firestore;
+  final FirebaseFunctions _functions;
 
   CollectionReference<Map<String, dynamic>> get _groups {
     return _firestore.collection('groups');
@@ -133,23 +135,31 @@ class FirestoreGroupDataSource {
       throw ArgumentError('The guest name is required.');
     }
 
-    final guestDocument = _groups.doc(groupId).collection('guests').doc();
+    if (groupId.isEmpty) {
+      throw ArgumentError('The group is required.');
+    }
 
-    final guest = GroupGuest(
-      guestId: guestDocument.id,
-      groupId: groupId,
-      displayName: trimmedDisplayName,
-      createdBy: createdBy,
-      active: true,
+    if (createdBy.isEmpty) {
+      throw ArgumentError('The guest creator is required.');
+    }
+
+    final callable = _functions.httpsCallable(
+      'createGroupGuest',
+      options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
     );
 
-    await guestDocument.set({
-      ...GroupGuestMapper.toFirestore(guest),
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+    final result = await callable.call<Map<String, dynamic>>({
+      'groupId': groupId,
+      'displayName': trimmedDisplayName,
     });
 
-    return guestDocument.id;
+    final guestId = result.data['guestId'];
+
+    if (guestId is! String || guestId.isEmpty) {
+      throw const FormatException('The created guest response is invalid.');
+    }
+
+    return guestId;
   }
 
   Future<void> archiveGroup({

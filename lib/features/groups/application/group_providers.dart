@@ -15,7 +15,10 @@ import 'use_cases/watch_user_groups.dart';
 import 'use_cases/archive_group.dart';
 
 final groupDataSourceProvider = Provider<FirestoreGroupDataSource>((ref) {
-  return FirestoreGroupDataSource(ref.watch(firebaseFirestoreProvider));
+  return FirestoreGroupDataSource(
+    ref.watch(firebaseFirestoreProvider),
+    ref.watch(firebaseFunctionsProvider),
+  );
 });
 
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {

@@ -71,6 +71,60 @@ void main() {
     expect(repository.createCallCount, 0);
   });
 
+  test('rejects more than 25 participants', () {
+    final participantIds = List.generate(
+      26,
+      (index) => 'user-$index',
+      growable: false,
+    );
+    final oversizedExpense = _buildExpense(participantIds: participantIds);
+    final allocations = participantIds
+        .map(
+          (participantId) => _buildAllocation(
+            userId: participantId,
+            amountMinor: participantId == participantIds.last ? 975 : 1,
+          ),
+        )
+        .toList(growable: false);
+
+    expect(
+      () => createGroupExpense(
+        expense: oversizedExpense,
+        allocations: allocations,
+        items: const [],
+      ),
+      throwsA(isA<ArgumentError>()),
+    );
+
+    expect(repository.createCallCount, 0);
+  });
+
+  test('accepts exactly 25 participants', () async {
+    final participantIds = List.generate(
+      25,
+      (index) => 'user-$index',
+      growable: false,
+    );
+    final maximumSizeExpense = _buildExpense(participantIds: participantIds);
+    final allocations = participantIds
+        .map(
+          (participantId) => _buildAllocation(
+            userId: participantId,
+            amountMinor: participantId == participantIds.last ? 976 : 1,
+          ),
+        )
+        .toList(growable: false);
+
+    final expenseId = await createGroupExpense(
+      expense: maximumSizeExpense,
+      allocations: allocations,
+      items: const [],
+    );
+
+    expect(expenseId, 'expense-1');
+    expect(repository.createCallCount, 1);
+  });
+
   test('rejects duplicate participant allocations', () {
     final allocations = [
       _buildAllocation(userId: 'user-1'),
@@ -262,6 +316,7 @@ void main() {
 
 GroupExpense _buildExpense({
   GroupExpenseSplitMethod splitMethod = GroupExpenseSplitMethod.equal,
+  List<String> participantIds = const ['user-1', 'user-2'],
 }) {
   return GroupExpense(
     id: 'expense-1',
@@ -269,7 +324,7 @@ GroupExpense _buildExpense({
     payerId: 'user-1',
     title: 'Dinner',
     categoryId: 'expense_food',
-    participantIds: const ['user-1', 'user-2'],
+    participantIds: participantIds,
     splitMethod: splitMethod,
     subtotalMinor: 1000,
     taxMinor: 0,

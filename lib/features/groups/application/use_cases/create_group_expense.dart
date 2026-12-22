@@ -7,6 +7,8 @@ import '../../domain/entities/group_enums.dart';
 class CreateGroupExpense {
   CreateGroupExpense(this._repository);
 
+  static const int maximumParticipants = 25;
+
   final GroupExpenseRepository _repository;
 
   Future<String> call({
@@ -30,6 +32,13 @@ class CreateGroupExpense {
   }) {
     if (allocations.isEmpty) {
       throw ArgumentError('At least one allocation is required.');
+    }
+
+    if (expense.participantIds.length > maximumParticipants) {
+      throw ArgumentError(
+        'A group expense cannot contain more than '
+        '$maximumParticipants participants.',
+      );
     }
 
     final allocationUserIds = allocations

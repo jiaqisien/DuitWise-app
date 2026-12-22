@@ -13,6 +13,7 @@ import '../domain/entities/group_expense_item.dart';
 import '../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import 'group_expense_providers.dart';
 import 'group_providers.dart';
+import 'use_cases/create_group_expense.dart';
 import '../domain/entities/group_expense_settlement.dart';
 import '../../personal_transactions/domain/entities/transaction_category.dart';
 
@@ -77,6 +78,13 @@ class GroupExpenseController extends AsyncNotifier<void> {
 
       if (participantIds.isEmpty) {
         throw ArgumentError('Select at least one participant.');
+      }
+
+      if (participantIds.length > CreateGroupExpense.maximumParticipants) {
+        throw ArgumentError(
+          'Select no more than '
+          '${CreateGroupExpense.maximumParticipants} participants.',
+        );
       }
 
       final uniqueParticipantIds = participantIds.toSet().toList();

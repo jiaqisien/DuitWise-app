@@ -154,6 +154,10 @@ export const acceptGroupInvitation = onCall(
           .collection("members")
           .where("status", "==", "active");
 
+        const activeGuestsQuery = groupReference
+          .collection("guests")
+          .where("active", "==", true);
+
         const userReference = firestore
           .collection("users")
           .doc(userId);
@@ -167,12 +171,14 @@ export const acceptGroupInvitation = onCall(
           groupDocument,
           memberDocument,
           activeMembersSnapshot,
+          activeGuestsSnapshot,
           userDocument,
           acceptanceDocument,
         ] = await Promise.all([
           transaction.get(groupReference),
           transaction.get(memberReference),
           transaction.get(activeMembersQuery),
+          transaction.get(activeGuestsQuery),
           transaction.get(userReference),
           transaction.get(acceptanceReference),
         ]);
@@ -272,10 +278,13 @@ export const acceptGroupInvitation = onCall(
         const currentMemberCount =
           activeMembersSnapshot.size;
 
-        if (currentMemberCount >= maximumMembers) {
+        const currentParticipantCount =
+          currentMemberCount + activeGuestsSnapshot.size;
+
+        if (currentParticipantCount >= maximumMembers) {
           throw new HttpsError(
             "resource-exhausted",
-            "The group has reached its maximum of 25 members.",
+            "The group has reached its maximum of 25 participants.",
           );
         }
 

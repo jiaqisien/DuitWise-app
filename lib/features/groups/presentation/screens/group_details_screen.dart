@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -1889,7 +1890,10 @@ class _CreateGuestDialogState extends ConsumerState<_CreateGuestDialog> {
 
       setState(() {
         _isSaving = false;
-        _savingError = 'Unable to add the guest. Please try again.';
+        _savingError = error is FirebaseFunctionsException &&
+                error.code == 'resource-exhausted'
+            ? 'This group already has the maximum of 25 participants.'
+            : 'Unable to add the guest. Please try again.';
       });
     }
   }

@@ -26,6 +26,10 @@ export {
 } from "./groups/create_group_invitation";
 
 export {
+  createGroupGuest,
+} from "./groups/create_group_guest";
+
+export {
   acceptGroupInvitation,
 } from "./groups/accept_group_invitation";
 
