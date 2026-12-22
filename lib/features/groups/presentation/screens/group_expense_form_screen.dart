@@ -536,6 +536,19 @@ class _GroupExpenseFormScreenState
     );
   }
 
+  void _showReceiptAmountEditingMessage() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Edit this amount from the item details above.',
+            style: TextStyle(fontFamily: 'Farsan', fontSize: 18),
+          ),
+        ),
+      );
+  }
+
   Future<void> _save() async {
     final formIsValid = _formKey.currentState?.validate() ?? false;
     final participantsAreValid = _selectedParticipantIds.isNotEmpty;
@@ -969,6 +982,9 @@ class _GroupExpenseFormScreenState
                       controller: _subtotalController,
                       enabled: !isSaving,
                       readOnly: _receiptDraft != null,
+                      onTap: _receiptDraft != null
+                          ? _showReceiptAmountEditingMessage
+                          : null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -999,6 +1015,9 @@ class _GroupExpenseFormScreenState
                       controller: _discountController,
                       enabled: !isSaving,
                       readOnly: _receiptDraft != null,
+                      onTap: _receiptDraft != null
+                          ? _showReceiptAmountEditingMessage
+                          : null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -1029,6 +1048,9 @@ class _GroupExpenseFormScreenState
                       controller: _taxController,
                       enabled: !isSaving,
                       readOnly: _receiptDraft != null,
+                      onTap: _receiptDraft != null
+                          ? _showReceiptAmountEditingMessage
+                          : null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -1059,6 +1081,9 @@ class _GroupExpenseFormScreenState
                       controller: _serviceChargeController,
                       enabled: !isSaving,
                       readOnly: _receiptDraft != null,
+                      onTap: _receiptDraft != null
+                          ? _showReceiptAmountEditingMessage
+                          : null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),

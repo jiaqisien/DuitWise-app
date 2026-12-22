@@ -469,6 +469,16 @@ class _AddPersonalTransactionScreenState
     _applyReceiptDraft(updatedReceipt, source: _source);
   }
 
+  void _showReceiptAmountEditingMessage() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Edit this amount from the item details above.'),
+        ),
+      );
+  }
+
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -650,18 +660,16 @@ class _AddPersonalTransactionScreenState
                       ),
                     ),
                     const SizedBox(height: 13),
-                    if (!_isEditing) ...[
-                      OutlinedButton.icon(
-                        onPressed: isSaving ? null : _openReceiptScanner,
-                        style: AppStyles.successActionButton,
-                        icon: const Icon(
-                          Icons.document_scanner_outlined,
-                          size: 17,
-                        ),
-                        label: const Text('Scan receipt'),
+                    OutlinedButton.icon(
+                      onPressed: isSaving ? null : _openReceiptScanner,
+                      style: AppStyles.successActionButton,
+                      icon: const Icon(
+                        Icons.document_scanner_outlined,
+                        size: 17,
                       ),
-                      const SizedBox(height: 13),
-                    ],
+                      label: const Text('Scan receipt'),
+                    ),
+                    const SizedBox(height: 13),
                     FilledButton.icon(
                       onPressed: isSaving ? null : _openManualItemEntry,
                       style: AppStyles.primaryActionButton,
@@ -712,6 +720,10 @@ class _AddPersonalTransactionScreenState
                     child: TextFormField(
                       controller: _amountController,
                       enabled: !isSaving,
+                      readOnly: _receiptDetails != null,
+                      onTap: _receiptDetails != null
+                          ? _showReceiptAmountEditingMessage
+                          : null,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
