@@ -66,6 +66,7 @@ The original receipt image is not permanently stored. The user must review and c
 DuitWise was evaluated by 10 respondents through task-based user testing and a questionnaire.
 
 | Evaluation metric | Result | Range |
+|---|---:|---:|
 | Mean ease-of-use rating | 4.48 | 1–5 |
 | System Usability Scale score | 83.75 | 0–100 |
 | Mean perceived-effectiveness rating | 4.60 | 1–5 |
@@ -82,16 +83,17 @@ Before running the project, install:
 - Node.js
 - Firebase CLI
 - An Android emulator or physical Android device
+- FlutterFire CLI
 
-A Firebase project and a valid Gemini API key are also required.
+A Firebase project on the Blaze plan and a valid Gemini API key are also required to deploy the backend functions.
 
 ## Project Setup
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-cd YOUR-REPOSITORY
+git clone https://github.com/YOUR-ACTUAL-USERNAME/duitwise-finance-app.git
+cd duitwise-finance-app
 ```
 
 ### 2. Install Flutter dependencies
