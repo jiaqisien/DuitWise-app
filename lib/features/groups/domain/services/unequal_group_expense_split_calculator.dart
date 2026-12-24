@@ -1,3 +1,5 @@
+// This calculator builds allocations from each participant's entered subtotal.
+
 import '../entities/group_enums.dart';
 import '../entities/group_expense_allocation.dart';
 

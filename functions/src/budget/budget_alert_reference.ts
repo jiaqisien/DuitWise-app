@@ -1,3 +1,5 @@
+// This helper creates a stable reference to identify a budget alert.
+
 import {BudgetAlertType} from "./budget_alert_types";
 
 /**

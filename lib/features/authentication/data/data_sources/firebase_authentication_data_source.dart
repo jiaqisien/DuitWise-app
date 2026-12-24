@@ -1,3 +1,5 @@
+// This data source handles Firebase Authentication accounts and session changes.
+
 import 'package:firebase_auth/firebase_auth.dart';
 
 class FirebaseAuthenticationDataSource {

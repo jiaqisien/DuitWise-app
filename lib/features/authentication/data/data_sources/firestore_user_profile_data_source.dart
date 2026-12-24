@@ -1,3 +1,5 @@
+// This data source creates, reads and updates user profiles in Firestore.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FirestoreUserProfileDataSource {

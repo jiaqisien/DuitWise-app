@@ -1,3 +1,5 @@
+// This screen displays group balances, members, guests and invitation controls.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_functions/cloud_functions.dart';

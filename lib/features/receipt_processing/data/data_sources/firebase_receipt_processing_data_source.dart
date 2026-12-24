@@ -1,3 +1,5 @@
+// This data source sends receipt images to the backend for AI extraction.
+
 import 'dart:convert';
 
 import 'package:cloud_functions/cloud_functions.dart';

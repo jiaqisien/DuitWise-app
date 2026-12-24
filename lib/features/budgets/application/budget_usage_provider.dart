@@ -1,3 +1,5 @@
+// These providers match personal transactions to budgets and calculate their usage.
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../personal_transactions/application/personal_transaction_providers.dart';

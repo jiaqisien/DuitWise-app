@@ -1,3 +1,5 @@
+// This controller registers and unregisters device tokens for the current user.
+
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';

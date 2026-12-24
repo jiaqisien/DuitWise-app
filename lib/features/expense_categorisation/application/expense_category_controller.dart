@@ -1,3 +1,5 @@
+// This controller requests AI category suggestions and manages suggestion state.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

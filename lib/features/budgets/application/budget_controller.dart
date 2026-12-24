@@ -1,3 +1,5 @@
+// This controller manages budget creation, updates, deletion and active status.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

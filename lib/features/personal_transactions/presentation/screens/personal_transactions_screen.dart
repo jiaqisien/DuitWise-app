@@ -1,3 +1,5 @@
+// This screen lists personal transactions with search and date navigation.
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

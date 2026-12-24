@@ -1,3 +1,5 @@
+// This controller manages invitation creation, acceptance and revocation.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

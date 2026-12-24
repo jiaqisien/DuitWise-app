@@ -1,3 +1,5 @@
+// This screen lets users create or edit a recurring expense schedule.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

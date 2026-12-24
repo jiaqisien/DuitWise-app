@@ -1,3 +1,5 @@
+// This helper determines whether budget usage requires a threshold alert.
+
 import {BudgetAlertType} from "./budget_alert_types";
 
 export interface BudgetAlertCalculation {

@@ -1,3 +1,5 @@
+// This controller manages personal transaction creation, updates and deletion.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

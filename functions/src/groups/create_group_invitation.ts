@@ -1,3 +1,5 @@
+// This callable function creates reusable invitations for authorised group owners.
+
 import {createHash} from "node:crypto";
 
 import {getApps, initializeApp} from "firebase-admin/app";

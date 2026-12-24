@@ -1,3 +1,5 @@
+// This callable function uses Gemini to extract structured receipt details.
+
 import {GoogleGenAI} from "@google/genai";
 import {logger} from "firebase-functions";
 import {defineSecret} from "firebase-functions/params";

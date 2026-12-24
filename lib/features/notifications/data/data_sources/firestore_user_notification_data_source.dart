@@ -1,3 +1,5 @@
+// This data source reads in-app notifications and updates their read status.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/user_notification.dart';

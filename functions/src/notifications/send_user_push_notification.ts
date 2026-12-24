@@ -1,3 +1,5 @@
+// This helper sends FCM notifications to a user's registered devices.
+
 import {getFirestore, FieldValue} from "firebase-admin/firestore";
 import {getMessaging} from "firebase-admin/messaging";
 import {logger} from "firebase-functions";

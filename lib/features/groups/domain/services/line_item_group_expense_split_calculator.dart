@@ -1,3 +1,5 @@
+// This calculator builds participant allocations from assigned expense items.
+
 import '../entities/group_enums.dart';
 import '../entities/group_expense_allocation.dart';
 import '../entities/group_expense_item.dart';

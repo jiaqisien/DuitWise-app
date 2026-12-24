@@ -1,3 +1,5 @@
+// This data source calls the backend to request an expense category suggestion.
+
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../models/expense_category_suggestion_model.dart';

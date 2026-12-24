@@ -1,3 +1,5 @@
+// This screen collects group expense details, participants and split settings.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

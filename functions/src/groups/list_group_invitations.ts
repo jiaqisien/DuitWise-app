@@ -1,3 +1,5 @@
+// This callable function retrieves invitations for an authorised group owner.
+
 import {getApps, initializeApp} from "firebase-admin/app";
 import {
   getFirestore,

@@ -1,3 +1,5 @@
+// This screen lists group expenses and provides search and date filters.
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

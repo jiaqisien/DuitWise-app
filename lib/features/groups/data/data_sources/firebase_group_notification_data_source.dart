@@ -1,3 +1,5 @@
+// This data source requests notifications for group expenses and settlements.
+
 import 'package:cloud_functions/cloud_functions.dart';
 
 class FirebaseGroupNotificationDataSource {

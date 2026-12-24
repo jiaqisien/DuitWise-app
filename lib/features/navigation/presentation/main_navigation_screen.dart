@@ -1,3 +1,5 @@
+// This screen provides the main navigation and personal finance dashboard.
+
 import 'package:duitwise/core/presentation/widgets/responsive_amount_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

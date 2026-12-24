@@ -1,3 +1,5 @@
+// This helper prepares receipt images within the supported size limits.
+
 import 'dart:typed_data';
 import '../../domain/entities/prepared_receipt_image.dart';
 import 'package:image/image.dart' as image_library;

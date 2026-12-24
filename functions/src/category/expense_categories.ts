@@ -1,3 +1,5 @@
+// This file defines and validates the supported expense category identifiers.
+
 export const expenseCategoryIds = [
   "expense_food",
   "expense_groceries",

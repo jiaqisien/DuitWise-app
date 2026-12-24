@@ -1,3 +1,6 @@
+// This scheduled function sends reminders for recurring expenses.
+// It does not create personal transaction records.
+
 import {getApps, initializeApp} from "firebase-admin/app";
 import {
   FieldValue,

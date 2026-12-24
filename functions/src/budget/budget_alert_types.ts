@@ -1,3 +1,5 @@
+// This file defines the supported budget alert types and data structures.
+
 export const budgetAlertTypes = [
   "budget_threshold",
   "budget_exceeded",

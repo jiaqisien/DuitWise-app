@@ -1,3 +1,5 @@
+// This data source reads and writes personal transactions in Firestore.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/personal_transaction.dart';

@@ -1,3 +1,5 @@
+// This validator checks receipt image requests before AI processing.
+
 import {HttpsError} from "firebase-functions/v2/https";
 
 import {ProcessReceiptRequest} from "./receipt_types";

@@ -1,3 +1,6 @@
+// This data source saves group expenses and settlements in Firestore.
+// Eligible personal records are synchronised with the financial updates.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/group_expense.dart';

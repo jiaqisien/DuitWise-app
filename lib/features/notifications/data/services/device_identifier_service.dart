@@ -1,3 +1,5 @@
+// This service creates and retains a local identifier for this app installation.
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 

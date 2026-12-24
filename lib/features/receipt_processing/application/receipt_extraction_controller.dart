@@ -1,3 +1,5 @@
+// This controller processes a prepared receipt image and manages the draft result.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

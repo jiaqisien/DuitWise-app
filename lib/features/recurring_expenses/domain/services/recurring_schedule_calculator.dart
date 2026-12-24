@@ -1,3 +1,5 @@
+// This calculator determines recurring due dates, reminder dates and end status.
+
 import 'dart:math';
 
 import '../entities/recurring_expense_enums.dart';

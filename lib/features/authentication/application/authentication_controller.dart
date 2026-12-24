@@ -1,3 +1,5 @@
+// This controller manages sign-in, registration, profile updates and sign-out.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

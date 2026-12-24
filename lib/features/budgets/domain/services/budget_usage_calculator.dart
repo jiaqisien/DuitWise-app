@@ -1,3 +1,5 @@
+// This calculator determines budget spending, remaining amounts and usage status.
+
 import '../entities/budget_enums.dart';
 
 class BudgetUsageResult {

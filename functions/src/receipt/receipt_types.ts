@@ -1,3 +1,5 @@
+// This file defines the receipt request, AI response and draft result structures.
+
 export interface ProcessReceiptRequest {
   imageBase64: string;
   mimeType: string;

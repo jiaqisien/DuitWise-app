@@ -1,3 +1,5 @@
+// This controller manages receipt image selection and preparation.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

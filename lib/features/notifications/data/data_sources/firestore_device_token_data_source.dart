@@ -1,3 +1,5 @@
+// This data source stores device tokens and disables them when needed.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/device_token.dart';

@@ -1,3 +1,5 @@
+// This validator checks recurring expense details and schedule settings.
+
 import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../entities/recurring_expense.dart';

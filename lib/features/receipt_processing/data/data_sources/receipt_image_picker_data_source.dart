@@ -1,3 +1,5 @@
+// This data source selects receipt images from the camera or photo library.
+
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';

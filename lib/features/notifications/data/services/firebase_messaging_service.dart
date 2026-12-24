@@ -1,3 +1,5 @@
+// This service exposes notification permissions, FCM tokens and message events.
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 class FirebaseMessagingService {

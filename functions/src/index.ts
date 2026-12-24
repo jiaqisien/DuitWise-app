@@ -1,3 +1,5 @@
+// This entry point configures and exports the deployed Cloud Functions.
+
 import {setGlobalOptions} from "firebase-functions";
 
 setGlobalOptions({

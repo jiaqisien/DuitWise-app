@@ -1,3 +1,5 @@
+// This callable function validates invitations and joins users to groups.
+
 import {createHash} from "node:crypto";
 
 import {getApps, initializeApp} from "firebase-admin/app";

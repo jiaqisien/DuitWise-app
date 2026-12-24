@@ -1,3 +1,5 @@
+// This function checks budget usage after personal transaction changes.
+
 import {getApps, initializeApp} from "firebase-admin/app";
 import {
   DocumentData,

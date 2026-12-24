@@ -1,3 +1,5 @@
+// These providers calculate group balances and their expense breakdowns.
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/entities/group_expense.dart';

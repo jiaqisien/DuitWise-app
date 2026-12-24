@@ -1,3 +1,5 @@
+// This calculator determines the start and end dates of a budget period.
+
 import '../entities/budget_enums.dart';
 
 class BudgetPeriod {

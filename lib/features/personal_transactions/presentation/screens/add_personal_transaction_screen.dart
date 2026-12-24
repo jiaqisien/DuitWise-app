@@ -1,3 +1,5 @@
+// This screen lets users create or edit personal income and expense records.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

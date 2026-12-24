@@ -1,3 +1,5 @@
+// This screen displays in-app notifications and supports all and unread filters.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';

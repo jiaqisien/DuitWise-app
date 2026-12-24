@@ -1,3 +1,5 @@
+// This calculator summarises personal transactions for financial reports.
+
 import '../../../personal_transactions/domain/entities/personal_transaction.dart';
 import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import '../entities/personal_financial_report.dart';

@@ -1,3 +1,5 @@
+// This validator checks and normalises receipt details returned by Gemini.
+
 import {isExpenseCategoryId} from "../category/expense_categories";
 import {
   GeminiReceiptResponse,

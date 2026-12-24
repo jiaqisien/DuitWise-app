@@ -1,3 +1,5 @@
+// This controller manages group creation and archiving.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

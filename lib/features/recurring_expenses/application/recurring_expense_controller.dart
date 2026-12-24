@@ -1,3 +1,5 @@
+// This controller manages recurring expense schedules and their active status.
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

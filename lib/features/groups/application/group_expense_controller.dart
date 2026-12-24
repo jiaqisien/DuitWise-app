@@ -1,3 +1,5 @@
+// This controller coordinates group expense changes and settlement recording.
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';

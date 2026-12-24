@@ -1,3 +1,5 @@
+// These functions create notifications for group expenses, settlements and joins.
+
 import {getApps, initializeApp} from "firebase-admin/app";
 import {
   FieldValue,

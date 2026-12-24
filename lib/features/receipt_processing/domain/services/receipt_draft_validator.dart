@@ -1,3 +1,5 @@
+// This validator checks receipt details and amounts before confirmation.
+
 import '../../../personal_transactions/domain/entities/personal_transaction_enums.dart';
 import '../../../personal_transactions/domain/entities/transaction_category.dart';
 import '../entities/receipt_draft.dart';

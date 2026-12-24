@@ -1,3 +1,5 @@
+// This data source reads and writes each user's budgets in Firestore.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/budget.dart';

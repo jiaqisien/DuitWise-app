@@ -1,3 +1,5 @@
+// This screen lets users review, edit and confirm receipt items and totals.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';

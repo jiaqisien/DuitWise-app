@@ -1,3 +1,5 @@
+// This data source calls backend functions to manage group invitations.
+
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../domain/entities/accept_group_invitation_result.dart';

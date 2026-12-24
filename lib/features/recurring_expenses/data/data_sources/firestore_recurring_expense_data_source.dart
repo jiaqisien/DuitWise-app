@@ -1,3 +1,5 @@
+// This data source stores recurring expense schedules in Firestore.
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/recurring_expense.dart';

@@ -1,3 +1,5 @@
+// This calculator divides a group expense equally among selected participants.
+
 import '../entities/group_enums.dart';
 import '../entities/group_expense_allocation.dart';
 
