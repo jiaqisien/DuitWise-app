@@ -92,8 +92,8 @@ A Firebase project on the Blaze plan and a valid Gemini API key are also require
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR-ACTUAL-USERNAME/duitwise-finance-app.git
-cd duitwise-finance-app
+git clone https://github.com/YOUR-ACTUAL-USERNAME/duitwise-app.git
+cd duitwise-app
 ```
 
 ### 2. Install Flutter dependencies
